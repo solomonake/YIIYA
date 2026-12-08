@@ -41,6 +41,76 @@ export async function GET(request: NextRequest) {
   }
 
   const sourceUrl = isOwnRoute ? `${request.nextUrl.origin}${from}` : from;
+  const normalizeAr = (to === "glb" || to === "gltf") && request.nextUrl.searchParams.get("ar") === "1";
+  const resolveJson = request.nextUrl.searchParams.get("resolve") === "1";
+  const rawProfile = request.nextUrl.searchParams.get("profile")?.toLowerCase();
+  const arProfile = rawProfile === "safe" ? "safe" : "high";
+  const bakeParam = request.nextUrl.searchParams.get("bakeVertexColors");
+  // Default to baking vertex colors on /api/3d/convert?ar=1 so iOS Quick Look
+  // renders vertex-colored models (pass &bakeVertexColors=0 to keep raw COLOR_0).
+  const bakeVertexColors = bakeParam !== "0";
+  const rawTargetMeters = Number(request.nextUrl.searchParams.get("targetMeters") ?? "");
+  const rawMaxTris = Number(request.nextUrl.searchParams.get("maxTriangles") ?? "");
+  const rawMaxTex = Number(request.nextUrl.searchParams.get("maxTexturePx") ?? "");
+
+  // Bump version when normalizer output format changes so stale cached blobs are bypassed.
+  const arCacheKey = normalizeAr
+    ? `ar-norm/v2-${createHash("sha256")
+        .update(
+          JSON.stringify({
+            from,
+            arProfile,
+            bakeVertexColors,
+            rawTargetMeters: Number.isFinite(rawTargetMeters) ? rawTargetMeters : null,
+            rawMaxTris: Number.isFinite(rawMaxTris) ? rawMaxTris : null,
+            rawMaxTex: Number.isFinite(rawMaxTex) ? rawMaxTex : null
+          })
+        )
+        .digest("hex")
+        .slice(0, 24)}.glb`
+    : null;
+
+  // Read-through Vercel Blob cache: return cached normalized GLB in ~50ms without
+  // re-downloading or re-normalizing large meshes (e.g. 81 MB Meshy-7 models).
+  if (normalizeAr && arCacheKey && isVercelBlobConfigured()) {
+    try {
+      const { list } = await import("@vercel/blob");
+      const found = await list({ prefix: arCacheKey, limit: 1 });
+      const cached = found.blobs.find((b) => b.pathname === arCacheKey);
+      if (cached) {
+        if (resolveJson) {
+          return NextResponse.json(
+            {
+              url: cached.url,
+              cached: true,
+              arProfile,
+              bytesAfter: cached.size
+            },
+            {
+              status: 200,
+              headers: {
+                "Cache-Control": "public, max-age=300",
+                "X-Yiiya-Cache": "HIT"
+              }
+            }
+          );
+        }
+        return new Response(null, {
+          status: 307,
+          headers: {
+            Location: cached.url,
+            "Cache-Control": "public, max-age=3600",
+            "Access-Control-Allow-Origin": "*",
+            "X-Yiiya-Ar-Normalized": "1",
+            "X-Yiiya-Ar-Profile": arProfile,
+            "X-Yiiya-Cache": "HIT"
+          }
+        });
+      }
+    } catch {
+      // Cache lookup failure is non-fatal; proceed to normalize.
+    }
+  }
 
   let glb: Buffer;
   try {
@@ -80,21 +150,10 @@ export async function GET(request: NextRequest) {
     }
 
     if (to === "glb" || to === "gltf") {
-      const normalizeAr = request.nextUrl.searchParams.get("ar") === "1";
       if (!normalizeAr) {
         return fileResponse(glb, "model.glb", "model/gltf-binary");
       }
 
-      const rawProfile = request.nextUrl.searchParams.get("profile")?.toLowerCase();
-      const arProfile = rawProfile === "safe" ? "safe" : "high";
-      const bakeParam = request.nextUrl.searchParams.get("bakeVertexColors");
-      // Default to baking vertex colors on /api/3d/convert?ar=1 so iOS Quick Look
-      // renders vertex-colored models (pass &bakeVertexColors=0 to keep raw COLOR_0).
-      const bakeVertexColors = bakeParam !== "0";
-
-      const rawTargetMeters = Number(request.nextUrl.searchParams.get("targetMeters") ?? "");
-      const rawMaxTris = Number(request.nextUrl.searchParams.get("maxTriangles") ?? "");
-      const rawMaxTex = Number(request.nextUrl.searchParams.get("maxTexturePx") ?? "");
       const { normalizeGlbForAr, ShapeChangeExceededError } = await import(
         "@/lib/scene/glb-optimizer"
       );
@@ -136,6 +195,7 @@ export async function GET(request: NextRequest) {
       const arHeaders: Record<string, string> = {
         "X-Yiiya-Ar-Normalized": "1",
         "X-Yiiya-Ar-Profile": normalized.arProfile,
+        "X-Yiiya-Cache": "MISS",
         "X-Yiiya-Triangles-Before": String(normalized.trianglesBefore),
         "X-Yiiya-Triangles-After": String(normalized.trianglesAfter),
         "X-Yiiya-Bytes-Before": String(normalized.bytesBefore),
@@ -152,50 +212,95 @@ export async function GET(request: NextRequest) {
           : {})
       };
 
-      if (normalized.glb.byteLength > SERVERLESS_INLINE_CAP_BYTES) {
-        if (!isVercelBlobConfigured()) {
-          if (process.env.VERCEL === "1") {
-            return NextResponse.json(
-              {
-                error: "ar_output_exceeds_serverless_cap",
-                message: `Normalized GLB is ${(normalized.glb.byteLength / 1e6).toFixed(1)} MB (above Vercel's 4.5 MB inline response limit) and BLOB_READ_WRITE_TOKEN is not configured on this environment. Try &profile=safe or enable Vercel Blob.`,
-                bytesAfter: normalized.glb.byteLength
-              },
-              { status: 413 }
-            );
-          }
-        } else {
-          const keyHash = createHash("sha256")
-            .update(
-              JSON.stringify({
-                from,
-                arProfile,
-                bakeVertexColors,
-                rawTargetMeters: Number.isFinite(rawTargetMeters) ? rawTargetMeters : null,
-                rawMaxTris: Number.isFinite(rawMaxTris) ? rawMaxTris : null,
-                rawMaxTex: Number.isFinite(rawMaxTex) ? rawMaxTex : null
-              })
-            )
-            .digest("hex")
-            .slice(0, 24);
+      // Cache to Vercel Blob whenever Blob is configured (so /view gets a direct CDN URL
+      // with zero 307 redirects, zero SSO cookie issues, and instant repeat loads).
+      if (arCacheKey && isVercelBlobConfigured()) {
+        try {
           const { put } = await import("@vercel/blob");
-          const blob = await put(`ar-norm/${keyHash}.glb`, normalized.glb, {
+          const blob = await put(arCacheKey, normalized.glb, {
             access: "public",
             contentType: "model/gltf-binary",
             addRandomSuffix: false,
             allowOverwrite: true,
             multipart: normalized.glb.byteLength > 10 * 1024 * 1024
           });
-          return new Response(null, {
-            status: 307,
-            headers: {
-              Location: blob.url,
-              "Cache-Control": "public, max-age=3600",
-              "Access-Control-Allow-Origin": "*",
-              ...arHeaders
-            }
-          });
+
+          if (resolveJson) {
+            return NextResponse.json(
+              {
+                url: blob.url,
+                cached: false,
+                arProfile: normalized.arProfile,
+                trianglesBefore: normalized.trianglesBefore,
+                trianglesAfter: normalized.trianglesAfter,
+                bytesBefore: normalized.bytesBefore,
+                bytesAfter: normalized.bytesAfter,
+                grounded: normalized.grounded,
+                vertexColorsBaked: normalized.vertexColorsBaked,
+                shapeChangeChamferRatio: normalized.shapeChangeChamferRatio,
+                shapeChangeHausdorffRatio: normalized.shapeChangeHausdorffRatio
+              },
+              { status: 200, headers: arHeaders }
+            );
+          }
+
+          if (normalized.glb.byteLength > SERVERLESS_INLINE_CAP_BYTES) {
+            return new Response(null, {
+              status: 307,
+              headers: {
+                Location: blob.url,
+                "Cache-Control": "public, max-age=3600",
+                "Access-Control-Allow-Origin": "*",
+                ...arHeaders
+              }
+            });
+          }
+        } catch (blobErr) {
+          if (normalized.glb.byteLength > SERVERLESS_INLINE_CAP_BYTES) {
+            const msg = blobErr instanceof Error ? blobErr.message : String(blobErr);
+            return NextResponse.json(
+              {
+                error: "blob_upload_failed",
+                message: `Normalized GLB is ${(normalized.glb.byteLength / 1e6).toFixed(1)} MB and Blob upload failed: ${msg}`,
+                bytesAfter: normalized.glb.byteLength
+              },
+              { status: 502 }
+            );
+          }
+          // Under 4 MB: fall through to serve inline if Blob upload failed.
         }
+      }
+
+      if (normalized.glb.byteLength > SERVERLESS_INLINE_CAP_BYTES && process.env.VERCEL === "1") {
+        return NextResponse.json(
+          {
+            error: "ar_output_exceeds_serverless_cap",
+            message: `Normalized GLB is ${(normalized.glb.byteLength / 1e6).toFixed(1)} MB (above Vercel's 4.5 MB inline response limit) and BLOB_READ_WRITE_TOKEN is not configured on this environment. Try &profile=safe or enable Vercel Blob.`,
+            bytesAfter: normalized.glb.byteLength
+          },
+          { status: 413 }
+        );
+      }
+
+      if (resolveJson) {
+        const inlineUrl = new URL(request.url);
+        inlineUrl.searchParams.delete("resolve");
+        return NextResponse.json(
+          {
+            url: inlineUrl.toString(),
+            cached: false,
+            arProfile: normalized.arProfile,
+            trianglesBefore: normalized.trianglesBefore,
+            trianglesAfter: normalized.trianglesAfter,
+            bytesBefore: normalized.bytesBefore,
+            bytesAfter: normalized.bytesAfter,
+            grounded: normalized.grounded,
+            vertexColorsBaked: normalized.vertexColorsBaked,
+            shapeChangeChamferRatio: normalized.shapeChangeChamferRatio,
+            shapeChangeHausdorffRatio: normalized.shapeChangeHausdorffRatio
+          },
+          { status: 200, headers: arHeaders }
+        );
       }
 
       return fileResponse(normalized.glb, "model-ar.glb", "model/gltf-binary", arHeaders);

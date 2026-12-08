@@ -21,8 +21,9 @@ async function buildSyntheticGlb(options: {
   texPx?: number;
   vertexColors?: boolean;
   bumpy?: boolean;
+  omitNormals?: boolean;
 }): Promise<Buffer> {
-  const { gridN, texPx, vertexColors = false, bumpy = false } = options;
+  const { gridN, texPx, vertexColors = false, bumpy = false, omitNormals = false } = options;
   const doc = new Document();
   const buf = doc.createBuffer();
 
@@ -100,9 +101,12 @@ async function buildSyntheticGlb(options: {
   const prim = doc
     .createPrimitive()
     .setAttribute("POSITION", doc.createAccessor().setType("VEC3").setArray(positions).setBuffer(buf))
-    .setAttribute("NORMAL", doc.createAccessor().setType("VEC3").setArray(normals).setBuffer(buf))
     .setIndices(doc.createAccessor().setType("SCALAR").setArray(indices).setBuffer(buf))
     .setMaterial(material);
+
+  if (!omitNormals) {
+    prim.setAttribute("NORMAL", doc.createAccessor().setType("VEC3").setArray(normals).setBuffer(buf));
+  }
 
   if (texPx) {
     prim.setAttribute("TEXCOORD_0", doc.createAccessor().setType("VEC2").setArray(uvs).setBuffer(buf));
@@ -211,8 +215,11 @@ describe("normalizeGlbForAr", () => {
     expect(after.geometry?.restsOnGround).toBe(true);
   });
 
-  it("bakes COLOR_0 vertex colors into a compact PNG texture when bakeVertexColors=true", async () => {
-    const raw = await buildSyntheticGlb({ gridN: 20, vertexColors: true }); // 800 triangles, COLOR_0 only
+  it("bakes COLOR_0 vertex colors into a compact PNG texture and generates missing normals for Quick Look USDZ", async () => {
+    const raw = await buildSyntheticGlb({ gridN: 20, vertexColors: true, omitNormals: true }); // 800 tris, COLOR_0 only, no NORMAL
+    const before = inspectGlbBuffer(new Uint8Array(raw), raw.byteLength);
+    expect(before.geometry?.hasNormals).toBe(false);
+
     const result = await normalizeGlbForAr(raw, {
       arProfile: "high",
       bakeVertexColors: true
@@ -225,6 +232,7 @@ describe("normalizeGlbForAr", () => {
     const after = inspectGlbBuffer(new Uint8Array(result.glb), result.glb.byteLength);
     expect(after.ok).toBe(true);
     expect(after.geometry?.hasUvs).toBe(true);
+    expect(after.geometry?.hasNormals).toBe(true);
     expect(after.geometry?.textures).toBe(1);
     expect(after.geometry?.hasVertexColors).toBe(false);
     expect(after.geometry?.maxTexturePx).toBeLessThanOrEqual(512);

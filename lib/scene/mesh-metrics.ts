@@ -486,7 +486,8 @@ export async function bakeVertexColorsToTexture(
   options: { maxAtlasPx?: number } = {}
 ): Promise<{ bakedPrimitives: number; atlasSizePx: number | null }> {
   const maxAtlasPx = options.maxAtlasPx ?? 512;
-  const maxCells = Math.floor(maxAtlasPx / 2) * Math.floor(maxAtlasPx / 2);
+  const blockPx = 4;
+  const maxCells = Math.floor(maxAtlasPx / blockPx) * Math.floor(maxAtlasPx / blockPx);
 
   const root = doc.getRoot();
   const buffer = root.listBuffers()[0] ?? doc.createBuffer();
@@ -518,6 +519,9 @@ export async function bakeVertexColorsToTexture(
 
       // Compute per-triangle sRGB color, quantizing cleanly to fit in the atlas.
       const triRgb = new Uint8Array(triCount * 3);
+      let sumR = 0;
+      let sumG = 0;
+      let sumB = 0;
       for (let t = 0; t < triCount; t += 1) {
         const i0 = idxAcc ? idxAcc.getScalar(t * 3) : t * 3;
         const i1 = idxAcc ? idxAcc.getScalar(t * 3 + 1) : t * 3 + 1;
@@ -525,12 +529,21 @@ export async function bakeVertexColorsToTexture(
         colorAcc.getElement(i0, c0);
         colorAcc.getElement(i1, c1);
         colorAcc.getElement(i2, c2);
-        triRgb[t * 3] = linearToSrgbByte((c0[0] + c1[0] + c2[0]) / 3);
-        triRgb[t * 3 + 1] = linearToSrgbByte((c0[1] + c1[1] + c2[1]) / 3);
-        triRgb[t * 3 + 2] = linearToSrgbByte((c0[2] + c1[2] + c2[2]) / 3);
+        const r = linearToSrgbByte((c0[0] + c1[0] + c2[0]) / 3);
+        const g = linearToSrgbByte((c0[1] + c1[1] + c2[1]) / 3);
+        const b = linearToSrgbByte((c0[2] + c1[2] + c2[2]) / 3);
+        triRgb[t * 3] = r;
+        triRgb[t * 3 + 1] = g;
+        triRgb[t * 3 + 2] = b;
+        sumR += r;
+        sumG += g;
+        sumB += b;
       }
+      const meanR = Math.round(sumR / triCount);
+      const meanG = Math.round(sumG / triCount);
+      const meanB = Math.round(sumB / triCount);
 
-      // Try progressively coarser quantization steps (4 -> 8 -> 16) until unique colors fit.
+      // Try progressively coarser quantization steps until unique colors fit.
       let palette: Array<[number, number, number]> = [];
       let triPaletteIdx = new Uint32Array(triCount);
       for (const step of [4, 8, 16, 32]) {
@@ -555,23 +568,32 @@ export async function bakeVertexColorsToTexture(
         if (pal.length <= maxCells) break;
       }
 
-      // Smallest power-of-two square atlas where each color gets a 2x2 solid block.
+      // Smallest power-of-two square atlas where each color gets a 4x4 solid block.
       let atlasSize = 64;
-      while (atlasSize < maxAtlasPx && (atlasSize / 2) * (atlasSize / 2) < palette.length) {
+      while (
+        atlasSize < maxAtlasPx &&
+        (atlasSize / blockPx) * (atlasSize / blockPx) < palette.length
+      ) {
         atlasSize *= 2;
       }
-      const cellsPerRow = atlasSize / 2;
-      const pixels = Buffer.alloc(atlasSize * atlasSize * 3, 255);
+      const cellsPerRow = atlasSize / blockPx;
+      const pixels = Buffer.alloc(atlasSize * atlasSize * 3);
+      // Fill unused cells with mean mesh color (never pure white) so mipmaps never wash out.
+      for (let i = 0; i < pixels.length; i += 3) {
+        pixels[i] = meanR;
+        pixels[i + 1] = meanG;
+        pixels[i + 2] = meanB;
+      }
 
       const usedCount = Math.min(palette.length, cellsPerRow * cellsPerRow);
       for (let pIdx = 0; pIdx < usedCount; pIdx += 1) {
         const [r, g, b] = palette[pIdx];
         const col = pIdx % cellsPerRow;
         const row = Math.floor(pIdx / cellsPerRow);
-        const px0 = col * 2;
-        const py0 = row * 2;
-        for (let dy = 0; dy < 2; dy += 1) {
-          for (let dx = 0; dx < 2; dx += 1) {
+        const px0 = col * blockPx;
+        const py0 = row * blockPx;
+        for (let dy = 0; dy < blockPx; dy += 1) {
+          for (let dx = 0; dx < blockPx; dx += 1) {
             const off = ((py0 + dy) * atlasSize + (px0 + dx)) * 3;
             pixels[off] = r;
             pixels[off + 1] = g;
@@ -586,33 +608,69 @@ export async function bakeVertexColorsToTexture(
         .png({ compressionLevel: 9 })
         .toBuffer();
 
-      // Unweld per triangle so every corner samples the exact centre of its 2x2 block.
+      // Unweld per triangle so every corner samples the exact centre of its 4x4 block.
+      // Always populate NORMAL (computing unit face normals if missing) because Three.js
+      // USDZExporter writes (0, 0, 0) for missing normals, which breaks Quick Look shading.
       const outVerts = triCount * 3;
       const outPos = new Float32Array(outVerts * 3);
-      const outNorm = normAcc ? new Float32Array(outVerts * 3) : null;
+      const outNorm = new Float32Array(outVerts * 3);
       const outUv = new Float32Array(outVerts * 2);
-      const pTmp: [number, number, number] = [0, 0, 0];
+      const p0: [number, number, number] = [0, 0, 0];
+      const p1: [number, number, number] = [0, 0, 0];
+      const p2: [number, number, number] = [0, 0, 0];
       const nTmp: [number, number, number] = [0, 0, 0];
 
       for (let t = 0; t < triCount; t += 1) {
         const pIdx = Math.min(triPaletteIdx[t], usedCount - 1);
         const col = pIdx % cellsPerRow;
         const row = Math.floor(pIdx / cellsPerRow);
-        const u = (col * 2 + 1) / atlasSize;
-        const v = (row * 2 + 1) / atlasSize;
+        const u = (col * blockPx + blockPx * 0.5) / atlasSize;
+        const v = (row * blockPx + blockPx * 0.5) / atlasSize;
 
+        const src0 = idxAcc ? idxAcc.getScalar(t * 3) : t * 3;
+        const src1 = idxAcc ? idxAcc.getScalar(t * 3 + 1) : t * 3 + 1;
+        const src2 = idxAcc ? idxAcc.getScalar(t * 3 + 2) : t * 3 + 2;
+        posAcc.getElement(src0, p0);
+        posAcc.getElement(src1, p1);
+        posAcc.getElement(src2, p2);
+
+        let fnx = 0;
+        let fny = 1;
+        let fnz = 0;
+        if (!normAcc) {
+          const abx = p1[0] - p0[0], aby = p1[1] - p0[1], abz = p1[2] - p0[2];
+          const acx = p2[0] - p0[0], acy = p2[1] - p0[1], acz = p2[2] - p0[2];
+          const cx = aby * acz - abz * acy;
+          const cy = abz * acx - abx * acz;
+          const cz = abx * acy - aby * acx;
+          const len = Math.hypot(cx, cy, cz);
+          if (len > 1e-12) {
+            fnx = cx / len;
+            fny = cy / len;
+            fnz = cz / len;
+          }
+        }
+
+        const corners: Array<[number, [number, number, number]]> = [
+          [src0, p0],
+          [src1, p1],
+          [src2, p2]
+        ];
         for (let k = 0; k < 3; k += 1) {
-          const srcIdx = idxAcc ? idxAcc.getScalar(t * 3 + k) : t * 3 + k;
+          const [srcIdx, p] = corners[k];
           const dstVert = t * 3 + k;
-          posAcc.getElement(srcIdx, pTmp);
-          outPos[dstVert * 3] = pTmp[0];
-          outPos[dstVert * 3 + 1] = pTmp[1];
-          outPos[dstVert * 3 + 2] = pTmp[2];
-          if (normAcc && outNorm) {
+          outPos[dstVert * 3] = p[0];
+          outPos[dstVert * 3 + 1] = p[1];
+          outPos[dstVert * 3 + 2] = p[2];
+          if (normAcc) {
             normAcc.getElement(srcIdx, nTmp);
             outNorm[dstVert * 3] = nTmp[0];
             outNorm[dstVert * 3 + 1] = nTmp[1];
             outNorm[dstVert * 3 + 2] = nTmp[2];
+          } else {
+            outNorm[dstVert * 3] = fnx;
+            outNorm[dstVert * 3 + 1] = fny;
+            outNorm[dstVert * 3 + 2] = fnz;
           }
           outUv[dstVert * 2] = u;
           outUv[dstVert * 2 + 1] = v;
@@ -624,12 +682,10 @@ export async function bakeVertexColorsToTexture(
         "POSITION",
         doc.createAccessor().setType("VEC3").setArray(outPos).setBuffer(buffer)
       );
-      if (outNorm) {
-        prim.setAttribute(
-          "NORMAL",
-          doc.createAccessor().setType("VEC3").setArray(outNorm).setBuffer(buffer)
-        );
-      }
+      prim.setAttribute(
+        "NORMAL",
+        doc.createAccessor().setType("VEC3").setArray(outNorm).setBuffer(buffer)
+      );
       prim.setAttribute(
         "TEXCOORD_0",
         doc.createAccessor().setType("VEC2").setArray(outUv).setBuffer(buffer)

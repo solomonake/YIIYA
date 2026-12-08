@@ -21,6 +21,7 @@ import {
   dedup,
   draco,
   meshopt,
+  normals,
   prune,
   resample,
   simplify,
@@ -471,6 +472,20 @@ export async function normalizeGlbForAr(
     if (vertexColorsBaked) {
       await doc.transform(prune());
     }
+  }
+
+  // Ensure every triangle primitive has valid unit normals (Three.js USDZExporter
+  // writes (0,0,0) for missing normals, which breaks iOS Quick Look shading).
+  const missingNormals = doc
+    .getRoot()
+    .listMeshes()
+    .some((m) =>
+      m
+        .listPrimitives()
+        .some((p) => (p.getMode() === 4 || p.getMode() == null) && !p.getAttribute("NORMAL"))
+    );
+  if (missingNormals) {
+    await doc.transform(normals({ overwrite: false }));
   }
 
   // 5) Optional physical scaling + baked min.y = 0 grounding (needed for Scene Viewer & WebXR).

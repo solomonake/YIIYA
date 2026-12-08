@@ -27,14 +27,10 @@ function Viewer() {
   const bakeParam = params.get("bakeVertexColors");
   const targetMeters = params.get("targetMeters") ?? "";
   const [ready, setReady] = useState(false);
-  const [origin, setOrigin] = useState("");
+  const [resolvedUrl, setResolvedUrl] = useState<string>("");
   const [loadState, setLoadState] = useState<"loading" | "loaded" | "error">("loading");
   const [loadError, setLoadError] = useState<string | null>(null);
   const viewerRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    setOrigin(window.location.origin);
-  }, []);
 
   // Load model-viewer as a module and only render the custom element once it's
   // actually defined — more reliable than next/script for ESM custom elements.
@@ -65,13 +61,6 @@ function Viewer() {
   // an open "render any URL" viewer while still covering every real asset
   // (Vercel Blob, our proxy, and the known provider CDNs).
   const src = isAllowedProviderUrl(rawSrc) ? rawSrc : "";
-  const normalizedQuery =
-    src && origin
-      ? `${origin}/api/3d/convert?from=${encodeURIComponent(src)}&to=glb&ar=1&profile=${arProfile}${
-          bakeParam === "0" ? "&bakeVertexColors=0" : ""
-        }${targetMeters ? `&targetMeters=${encodeURIComponent(targetMeters)}` : ""}`
-      : "";
-  const modelSrc = arNormalized ? normalizedQuery : src;
 
   const toggleHref = src
     ? `/view?src=${encodeURIComponent(src)}&name=${encodeURIComponent(name)}${
@@ -87,10 +76,63 @@ function Viewer() {
       }${targetMeters ? `&targetMeters=${encodeURIComponent(targetMeters)}` : ""}`
     : "";
 
+  // When &ar=1 is active, resolve via /api/3d/convert?...&resolve=1 first so:
+  //  1) <model-viewer> receives a direct public Vercel Blob CDN URL (no 307 redirect,
+  //     no SSO cookie issues on Scene Viewer, instant cache hits on repeat opens).
+  //  2) Any HTTP 413/422/500/502 error is shown explicitly on-page instead of a black screen.
   useEffect(() => {
+    if (!src) {
+      setResolvedUrl("");
+      return;
+    }
+    if (!arNormalized) {
+      setResolvedUrl(src);
+      setLoadState("loading");
+      setLoadError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setResolvedUrl("");
     setLoadState("loading");
     setLoadError(null);
-  }, [modelSrc]);
+
+    const resolveEndpoint = `/api/3d/convert?from=${encodeURIComponent(src)}&to=glb&ar=1&profile=${arProfile}&resolve=1${
+      bakeParam === "0" ? "&bakeVertexColors=0" : ""
+    }${targetMeters ? `&targetMeters=${encodeURIComponent(targetMeters)}` : ""}`;
+
+    void fetch(resolveEndpoint)
+      .then(async (res) => {
+        const text = await res.text().catch(() => "");
+        if (!res.ok) {
+          let detail = text.slice(0, 180) || "AR normalization failed";
+          try {
+            const data = JSON.parse(text) as { message?: string; error?: string };
+            detail = data.message ?? data.error ?? detail;
+          } catch {
+            // keep text snippet
+          }
+          throw new Error(`HTTP ${res.status}: ${detail}`);
+        }
+        const data = JSON.parse(text) as { url?: string };
+        if (!data.url) throw new Error("AR convert route returned no model URL.");
+        if (!cancelled) {
+          setResolvedUrl(data.url);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadState("error");
+          setLoadError(err instanceof Error ? err.message : "Failed to prepare AR-normalized GLB.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [src, arNormalized, arProfile, bakeParam, targetMeters]);
+
+  const modelSrc = resolvedUrl;
 
   useEffect(() => {
     const el = viewerRef.current;
@@ -101,28 +143,7 @@ function Viewer() {
     };
     const onError = () => {
       setLoadState("error");
-      // Fetch the failing URL once (same-origin) to surface the server's honest JSON error.
-      if (arNormalized && modelSrc.startsWith(window.location.origin)) {
-        void fetch(modelSrc, { method: "GET" })
-          .then(async (res) => {
-            if (res.ok) {
-              setLoadError("Model downloaded, but the 3D viewer could not parse it.");
-              return;
-            }
-            const text = await res.text().catch(() => "");
-            try {
-              const data = JSON.parse(text) as { message?: string; error?: string };
-              setLoadError(`HTTP ${res.status}: ${data.message ?? data.error ?? "Conversion failed"}`);
-            } catch {
-              setLoadError(`HTTP ${res.status}: ${text.slice(0, 140) || "AR normalization failed"}`);
-            }
-          })
-          .catch((err) => {
-            setLoadError(err instanceof Error ? err.message : "Failed to load normalized GLB");
-          });
-      } else {
-        setLoadError("Failed to load 3D model.");
-      }
+      setLoadError((prev) => prev ?? "3D viewer failed to load or parse the GLB.");
     };
     el.addEventListener("load", onLoad);
     el.addEventListener("error", onError);
@@ -130,7 +151,7 @@ function Viewer() {
       el.removeEventListener("load", onLoad);
       el.removeEventListener("error", onError);
     };
-  }, [ready, modelSrc, arNormalized]);
+  }, [ready, modelSrc]);
 
   return (
     <div className="min-h-screen bg-[#050505] text-[#ededed] flex flex-col">
@@ -152,6 +173,31 @@ function Viewer() {
             <Link href="/app" className="text-[#EF9F27] hover:underline">
               Generate one in the studio →
             </Link>
+          </div>
+        ) : loadState === "error" && !modelSrc ? (
+          <div className="max-w-md text-center text-[11px] font-mono text-zinc-300 leading-6 border border-zinc-800 p-4 bg-[#0a0a0a]">
+            <p className="text-[#EF9F27] mb-1">Could not prepare AR-normalized model</p>
+            <p className="text-zinc-400 mb-3 break-words">
+              {loadError ?? "The AR conversion endpoint returned an error."}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {arNormalized && arProfile === "high" && safeHref ? (
+                <Link
+                  href={safeHref}
+                  className="px-2.5 py-1 border border-[#EF9F27] text-[#EF9F27] hover:bg-[#EF9F27] hover:text-black"
+                >
+                  Try safe profile (100k / 10 MB)
+                </Link>
+              ) : null}
+              {toggleHref ? (
+                <Link
+                  href={toggleHref}
+                  className="px-2.5 py-1 border border-zinc-700 text-zinc-300 hover:border-zinc-500"
+                >
+                  Switch to raw GLB
+                </Link>
+              ) : null}
+            </div>
           </div>
         ) : ready && modelSrc ? (
           <div className="w-full max-w-[900px] relative flex items-center justify-center">
