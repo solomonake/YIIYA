@@ -10,8 +10,77 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 const MAX_BYTES = 100 * 1024 * 1024;
-/** Above 4 MB, offload normalized GLB responses to Vercel Blob to avoid the 4.5 MB serverless body cap. */
-const SERVERLESS_INLINE_CAP_BYTES = 4 * 1024 * 1024;
+const STREAM_CHUNK_BYTES = 64 * 1024;
+
+/** Stream a Buffer as 64 KB chunks so Vercel Functions stream large GLBs without hitting the 4.5 MB buffered cap. */
+function bufferToReadableStream(buf: Buffer): ReadableStream<Uint8Array> {
+  const bytes = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  let offset = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= bytes.byteLength) {
+        controller.close();
+        return;
+      }
+      const end = Math.min(offset + STREAM_CHUNK_BYTES, bytes.byteLength);
+      controller.enqueue(bytes.subarray(offset, end));
+      offset = end;
+    }
+  });
+}
+
+async function putBlobAutoAccess(
+  pathname: string,
+  body: Buffer
+): Promise<{ url: string; access: "private" | "public" }> {
+  const { put } = await import("@vercel/blob");
+  const baseOpts = {
+    contentType: "model/gltf-binary",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    multipart: body.byteLength > 10 * 1024 * 1024
+  };
+  // Try private first (matches yiiya-blob store access="private"); fall back to public
+  // if the environment points at a public Blob store.
+  try {
+    const blob = await put(pathname, body, { ...baseOpts, access: "private" });
+    return { url: blob.url, access: "private" };
+  } catch (privateErr) {
+    const msg = privateErr instanceof Error ? privateErr.message : String(privateErr);
+    if (!/public/i.test(msg)) {
+      try {
+        const blob = await put(pathname, body, { ...baseOpts, access: "public" });
+        return { url: blob.url, access: "public" };
+      } catch {
+        throw privateErr;
+      }
+    }
+    const blob = await put(pathname, body, { ...baseOpts, access: "public" });
+    return { url: blob.url, access: "public" };
+  }
+}
+
+async function getCachedBlobStream(
+  pathname: string
+): Promise<{ stream: ReadableStream<Uint8Array>; size: number; url: string; access: "private" | "public" } | null> {
+  const { get } = await import("@vercel/blob");
+  for (const access of ["private", "public"] as const) {
+    try {
+      const res = await get(pathname, { access });
+      if (res && res.statusCode === 200 && res.stream) {
+        return {
+          stream: res.stream as unknown as ReadableStream<Uint8Array>,
+          size: res.blob.size,
+          url: res.blob.url,
+          access
+        };
+      }
+    } catch {
+      // Try next access mode or treat as cache miss.
+    }
+  }
+  return null;
+}
 
 /**
  * Real format conversion for generated assets.
@@ -70,7 +139,7 @@ export async function GET(request: NextRequest) {
         .slice(0, 24)}.glb`
     : null;
 
-  // Read-through Vercel Blob cache: return cached normalized GLB in ~50ms without
+  // Read-through Vercel Blob cache: serve cached normalized GLB without
   // re-downloading or re-normalizing large meshes (e.g. 81 MB Meshy-7 models).
   if (normalizeAr && arCacheKey && isVercelBlobConfigured()) {
     try {
@@ -78,10 +147,14 @@ export async function GET(request: NextRequest) {
       const found = await list({ prefix: arCacheKey, limit: 1 });
       const cached = found.blobs.find((b) => b.pathname === arCacheKey);
       if (cached) {
+        const inlineUrl = new URL(request.url);
+        inlineUrl.searchParams.delete("resolve");
+        const isPublicBlob = cached.url.includes(".public.blob.vercel-storage.com");
+
         if (resolveJson) {
           return NextResponse.json(
             {
-              url: cached.url,
+              url: isPublicBlob ? cached.url : inlineUrl.toString(),
               cached: true,
               arProfile,
               bytesAfter: cached.size
@@ -95,17 +168,39 @@ export async function GET(request: NextRequest) {
             }
           );
         }
-        return new Response(null, {
-          status: 307,
-          headers: {
-            Location: cached.url,
-            "Cache-Control": "public, max-age=3600",
-            "Access-Control-Allow-Origin": "*",
-            "X-Yiiya-Ar-Normalized": "1",
-            "X-Yiiya-Ar-Profile": arProfile,
-            "X-Yiiya-Cache": "HIT"
-          }
-        });
+
+        if (isPublicBlob) {
+          return new Response(null, {
+            status: 307,
+            headers: {
+              Location: cached.url,
+              "Cache-Control": "public, max-age=3600",
+              "Access-Control-Allow-Origin": "*",
+              "X-Yiiya-Ar-Normalized": "1",
+              "X-Yiiya-Ar-Profile": arProfile,
+              "X-Yiiya-Cache": "HIT"
+            }
+          });
+        }
+
+        // Private Blob store: stream directly from Vercel Blob to the client.
+        const blobHit = await getCachedBlobStream(arCacheKey);
+        if (blobHit) {
+          return new Response(blobHit.stream, {
+            status: 200,
+            headers: {
+              "Content-Type": "model/gltf-binary",
+              "Content-Disposition": 'attachment; filename="model-ar.glb"',
+              "Content-Length": String(blobHit.size),
+              "Cache-Control": "public, max-age=3600",
+              "Access-Control-Allow-Origin": "*",
+              "X-Yiiya-Ar-Normalized": "1",
+              "X-Yiiya-Ar-Profile": arProfile,
+              "X-Yiiya-Cache": "HIT",
+              "X-Yiiya-Bytes-After": String(blobHit.size)
+            }
+          });
+        }
       }
     } catch {
       // Cache lookup failure is non-fatal; proceed to normalize.
@@ -212,74 +307,21 @@ export async function GET(request: NextRequest) {
           : {})
       };
 
-      // Cache to Vercel Blob whenever Blob is configured (so /view gets a direct CDN URL
-      // with zero 307 redirects, zero SSO cookie issues, and instant repeat loads).
+      // Cache to Vercel Blob (private or public store) so repeat requests stream
+      // straight from Blob without re-downloading or re-normalizing the source GLB.
+      let publicBlobUrl: string | null = null;
       if (arCacheKey && isVercelBlobConfigured()) {
         try {
-          const { put } = await import("@vercel/blob");
-          const blob = await put(arCacheKey, normalized.glb, {
-            access: "public",
-            contentType: "model/gltf-binary",
-            addRandomSuffix: false,
-            allowOverwrite: true,
-            multipart: normalized.glb.byteLength > 10 * 1024 * 1024
-          });
-
-          if (resolveJson) {
-            return NextResponse.json(
-              {
-                url: blob.url,
-                cached: false,
-                arProfile: normalized.arProfile,
-                trianglesBefore: normalized.trianglesBefore,
-                trianglesAfter: normalized.trianglesAfter,
-                bytesBefore: normalized.bytesBefore,
-                bytesAfter: normalized.bytesAfter,
-                grounded: normalized.grounded,
-                vertexColorsBaked: normalized.vertexColorsBaked,
-                shapeChangeChamferRatio: normalized.shapeChangeChamferRatio,
-                shapeChangeHausdorffRatio: normalized.shapeChangeHausdorffRatio
-              },
-              { status: 200, headers: arHeaders }
-            );
-          }
-
-          if (normalized.glb.byteLength > SERVERLESS_INLINE_CAP_BYTES) {
-            return new Response(null, {
-              status: 307,
-              headers: {
-                Location: blob.url,
-                "Cache-Control": "public, max-age=3600",
-                "Access-Control-Allow-Origin": "*",
-                ...arHeaders
-              }
-            });
+          const uploaded = await putBlobAutoAccess(arCacheKey, normalized.glb);
+          if (uploaded.access === "public") {
+            publicBlobUrl = uploaded.url;
           }
         } catch (blobErr) {
-          if (normalized.glb.byteLength > SERVERLESS_INLINE_CAP_BYTES) {
-            const msg = blobErr instanceof Error ? blobErr.message : String(blobErr);
-            return NextResponse.json(
-              {
-                error: "blob_upload_failed",
-                message: `Normalized GLB is ${(normalized.glb.byteLength / 1e6).toFixed(1)} MB and Blob upload failed: ${msg}`,
-                bytesAfter: normalized.glb.byteLength
-              },
-              { status: 502 }
-            );
-          }
-          // Under 4 MB: fall through to serve inline if Blob upload failed.
+          console.warn(
+            "[convert] Blob cache write skipped:",
+            blobErr instanceof Error ? blobErr.message : String(blobErr)
+          );
         }
-      }
-
-      if (normalized.glb.byteLength > SERVERLESS_INLINE_CAP_BYTES && process.env.VERCEL === "1") {
-        return NextResponse.json(
-          {
-            error: "ar_output_exceeds_serverless_cap",
-            message: `Normalized GLB is ${(normalized.glb.byteLength / 1e6).toFixed(1)} MB (above Vercel's 4.5 MB inline response limit) and BLOB_READ_WRITE_TOKEN is not configured on this environment. Try &profile=safe or enable Vercel Blob.`,
-            bytesAfter: normalized.glb.byteLength
-          },
-          { status: 413 }
-        );
       }
 
       if (resolveJson) {
@@ -287,7 +329,7 @@ export async function GET(request: NextRequest) {
         inlineUrl.searchParams.delete("resolve");
         return NextResponse.json(
           {
-            url: inlineUrl.toString(),
+            url: publicBlobUrl ?? inlineUrl.toString(),
             cached: false,
             arProfile: normalized.arProfile,
             trianglesBefore: normalized.trianglesBefore,
@@ -303,7 +345,19 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      return fileResponse(normalized.glb, "model-ar.glb", "model/gltf-binary", arHeaders);
+      if (publicBlobUrl) {
+        return new Response(null, {
+          status: 307,
+          headers: {
+            Location: publicBlobUrl,
+            "Cache-Control": "public, max-age=3600",
+            "Access-Control-Allow-Origin": "*",
+            ...arHeaders
+          }
+        });
+      }
+
+      return streamFileResponse(normalized.glb, "model-ar.glb", "model/gltf-binary", arHeaders);
     }
 
     if (to === "usdz" || to === "usd") {
@@ -341,6 +395,25 @@ function fileResponse(
     headers: {
       "Content-Type": mime,
       "Content-Disposition": `attachment; filename="${filename}"`,
+      "Cache-Control": "public, max-age=3600",
+      "Access-Control-Allow-Origin": "*",
+      ...extraHeaders
+    }
+  });
+}
+
+function streamFileResponse(
+  body: Buffer,
+  filename: string,
+  mime: string,
+  extraHeaders: Record<string, string> = {}
+) {
+  return new Response(bufferToReadableStream(body), {
+    status: 200,
+    headers: {
+      "Content-Type": mime,
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Length": String(body.byteLength),
       "Cache-Control": "public, max-age=3600",
       "Access-Control-Allow-Origin": "*",
       ...extraHeaders

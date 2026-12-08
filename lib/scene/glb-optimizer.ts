@@ -155,34 +155,44 @@ export type ArNormalizedBundle = OptimizedBundle & {
   shapeChangeHausdorffRatio: number | null;
 };
 
-let _io: NodeIO | null = null;
+let _ioPlain: NodeIO | null = null;
+let _ioFull: NodeIO | null = null;
 let _meshoptEncoder: unknown = null;
 let _meshoptSimplifier: unknown = null;
 
-async function io(options: { needEncoders?: boolean } = {}): Promise<NodeIO> {
-  if (_io && !options.needEncoders) return _io;
+function glbUsesDraco(bytes: Uint8Array): boolean {
+  if (bytes.byteLength < 20) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const jsonLen = view.getUint32(12, true);
+  const end = Math.min(bytes.byteLength, 20 + jsonLen);
+  const jsonText = new TextDecoder().decode(bytes.subarray(20, end));
+  return jsonText.includes("KHR_draco_mesh_compression");
+}
 
-  const instance = _io ?? new NodeIO().registerExtensions(ALL_EXTENSIONS);
+async function io(options: { needDraco?: boolean; needEncoders?: boolean } = {}): Promise<NodeIO> {
+  const needDraco = Boolean(options.needDraco || options.needEncoders);
+  if (!needDraco && !options.needEncoders && _ioPlain) return _ioPlain;
+  if (needDraco && options.needEncoders && _ioFull) return _ioFull;
+
+  const instance = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   const deps: Record<string, unknown> = {};
 
-  try {
-    const draco3d = (await import("draco3dgltf")).default;
-    if (!_io) {
+  if (needDraco) {
+    try {
+      const draco3d = (await import("draco3dgltf")).default;
       deps["draco3d.decoder"] = await draco3d.createDecoderModule();
+      if (options.needEncoders) {
+        deps["draco3d.encoder"] = await draco3d.createEncoderModule();
+      }
+    } catch {
+      // Draco WASM optional for uncompressed GLBs.
     }
-    if (options.needEncoders) {
-      deps["draco3d.encoder"] = await draco3d.createEncoderModule();
-    }
-  } catch {
-    // Draco WASM optional for uncompressed GLBs.
   }
 
   try {
     const meshoptMod = await import("meshoptimizer");
-    if (!_io) {
-      await meshoptMod.MeshoptDecoder.ready;
-      deps["meshopt.decoder"] = meshoptMod.MeshoptDecoder;
-    }
+    await meshoptMod.MeshoptDecoder.ready;
+    deps["meshopt.decoder"] = meshoptMod.MeshoptDecoder;
     if (options.needEncoders) {
       await meshoptMod.MeshoptEncoder.ready;
       deps["meshopt.encoder"] = meshoptMod.MeshoptEncoder;
@@ -195,8 +205,9 @@ async function io(options: { needEncoders?: boolean } = {}): Promise<NodeIO> {
   if (Object.keys(deps).length > 0) {
     instance.registerDependencies(deps as Parameters<NodeIO["registerDependencies"]>[0]);
   }
-  _io = instance;
-  return _io;
+  if (!needDraco && !options.needEncoders) _ioPlain = instance;
+  if (needDraco && options.needEncoders) _ioFull = instance;
+  return instance;
 }
 
 async function getMeshoptSimplifier(): Promise<unknown> {
@@ -371,10 +382,12 @@ export async function normalizeGlbForAr(
   const compress = options.compress ?? "none";
 
   const bytesBefore = input.byteLength;
-  const reader = await io({ needEncoders: compress !== "none" });
-  const doc = await reader.readBinary(
-    input instanceof Uint8Array ? input : new Uint8Array(input)
-  );
+  const inputBytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const reader = await io({
+    needDraco: compress === "draco" || glbUsesDraco(inputBytes),
+    needEncoders: compress !== "none"
+  });
+  const doc = await reader.readBinary(inputBytes);
 
   const hadWebp =
     doc

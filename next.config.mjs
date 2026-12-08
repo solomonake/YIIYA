@@ -57,6 +57,9 @@ const nextConfig = {
   productionBrowserSourceMaps: true,
   experimental: {
     instrumentationHook: enableInstrumentation,
+    outputFileTracingIncludes: {
+      "/api/3d/convert": ["./node_modules/draco3dgltf/*.wasm"]
+    },
     serverComponentsExternalPackages: [
       "@gltf-transform/core",
       "@gltf-transform/extensions",
