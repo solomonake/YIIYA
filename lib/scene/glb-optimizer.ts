@@ -27,8 +27,6 @@ import {
   textureCompress,
   weld
 } from "@gltf-transform/functions";
-import draco3d from "draco3dgltf";
-import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 
 import {
@@ -157,21 +155,55 @@ export type ArNormalizedBundle = OptimizedBundle & {
 };
 
 let _io: NodeIO | null = null;
+let _meshoptEncoder: unknown = null;
+let _meshoptSimplifier: unknown = null;
 
-async function io(): Promise<NodeIO> {
-  if (_io) return _io;
-  await MeshoptDecoder.ready;
-  await MeshoptEncoder.ready;
-  await MeshoptSimplifier.ready;
-  _io = new NodeIO()
-    .registerExtensions(ALL_EXTENSIONS)
-    .registerDependencies({
-      "draco3d.decoder": await draco3d.createDecoderModule(),
-      "draco3d.encoder": await draco3d.createEncoderModule(),
-      "meshopt.decoder": MeshoptDecoder,
-      "meshopt.encoder": MeshoptEncoder
-    });
+async function io(options: { needEncoders?: boolean } = {}): Promise<NodeIO> {
+  if (_io && !options.needEncoders) return _io;
+
+  const instance = _io ?? new NodeIO().registerExtensions(ALL_EXTENSIONS);
+  const deps: Record<string, unknown> = {};
+
+  try {
+    const draco3d = (await import("draco3dgltf")).default;
+    if (!_io) {
+      deps["draco3d.decoder"] = await draco3d.createDecoderModule();
+    }
+    if (options.needEncoders) {
+      deps["draco3d.encoder"] = await draco3d.createEncoderModule();
+    }
+  } catch {
+    // Draco WASM optional for uncompressed GLBs.
+  }
+
+  try {
+    const meshoptMod = await import("meshoptimizer");
+    if (!_io) {
+      await meshoptMod.MeshoptDecoder.ready;
+      deps["meshopt.decoder"] = meshoptMod.MeshoptDecoder;
+    }
+    if (options.needEncoders) {
+      await meshoptMod.MeshoptEncoder.ready;
+      deps["meshopt.encoder"] = meshoptMod.MeshoptEncoder;
+      _meshoptEncoder = meshoptMod.MeshoptEncoder;
+    }
+  } catch {
+    // Meshopt WASM optional when not decoding/encoding compressed GLBs.
+  }
+
+  if (Object.keys(deps).length > 0) {
+    instance.registerDependencies(deps as Parameters<NodeIO["registerDependencies"]>[0]);
+  }
+  _io = instance;
   return _io;
+}
+
+async function getMeshoptSimplifier(): Promise<unknown> {
+  if (_meshoptSimplifier) return _meshoptSimplifier;
+  const { MeshoptSimplifier } = await import("meshoptimizer");
+  await MeshoptSimplifier.ready;
+  _meshoptSimplifier = MeshoptSimplifier;
+  return _meshoptSimplifier;
 }
 
 function countDocumentTriangles(doc: Document): number {
@@ -338,7 +370,7 @@ export async function normalizeGlbForAr(
   const compress = options.compress ?? "none";
 
   const bytesBefore = input.byteLength;
-  const reader = await io();
+  const reader = await io({ needEncoders: compress !== "none" });
   const doc = await reader.readBinary(
     input instanceof Uint8Array ? input : new Uint8Array(input)
   );
@@ -387,12 +419,13 @@ export async function normalizeGlbForAr(
 
     if (targetTris > 0 && trianglesBefore > targetTris) {
       const soupBefore = extractTriangleSoup(doc);
+      const simplifier = await getMeshoptSimplifier();
 
       await doc.transform(weld());
       const targetRatio = Math.max(0.005, Math.min(1, (targetTris * 0.92) / trianglesBefore));
       await doc.transform(
         simplify({
-          simplifier: MeshoptSimplifier,
+          simplifier,
           ratio: targetRatio,
           error: simplifyError
         })
@@ -403,7 +436,7 @@ export async function normalizeGlbForAr(
         const retryRatio = Math.max(0.005, Math.min(1, (targetTris * 0.9) / midCount));
         await doc.transform(
           simplify({
-            simplifier: MeshoptSimplifier,
+            simplifier,
             ratio: retryRatio,
             error: Math.max(simplifyError * 5, 0.05)
           })
@@ -460,8 +493,8 @@ export async function normalizeGlbForAr(
   // 6) Optional geometry compression.
   if (compress === "draco") {
     await doc.transform(draco({ method: "edgebreaker", encodeSpeed: 5, decodeSpeed: 5 }));
-  } else if (compress === "meshopt") {
-    await doc.transform(meshopt({ encoder: MeshoptEncoder, level: "medium" }));
+  } else if (compress === "meshopt" && _meshoptEncoder) {
+    await doc.transform(meshopt({ encoder: _meshoptEncoder, level: "medium" }));
   }
 
   let out = Buffer.from(await reader.writeBinary(doc));
@@ -513,7 +546,7 @@ export async function optimizeGlb(
   profile: OptimizationProfile = "balanced"
 ): Promise<OptimizedBundle> {
   const sizeBefore = input.byteLength;
-  const reader = await io();
+  const reader = await io({ needEncoders: true });
   const doc = await reader.readBinary(input);
 
   // 1) Geometry hygiene
@@ -539,7 +572,11 @@ export async function optimizeGlb(
   );
 
   // 4) Meshopt for vertex/index quantization (stacks with Draco).
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: profile === "max-quality" ? "medium" : "high" }));
+  if (_meshoptEncoder) {
+    await doc.transform(
+      meshopt({ encoder: _meshoptEncoder, level: profile === "max-quality" ? "medium" : "high" })
+    );
+  }
 
   const out = Buffer.from(await reader.writeBinary(doc));
   return {

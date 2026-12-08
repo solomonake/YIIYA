@@ -8,7 +8,7 @@
  * lookup — the durable GLB URL IS the share payload (?src=), so this page is
  * pure client + Google's <model-viewer> web component.
  */
-import { Suspense, useEffect, useState, createElement } from "react";
+import { Suspense, useEffect, useRef, useState, createElement } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { isAllowedProviderUrl } from "@/lib/provider-hosts";
@@ -28,6 +28,9 @@ function Viewer() {
   const targetMeters = params.get("targetMeters") ?? "";
   const [ready, setReady] = useState(false);
   const [origin, setOrigin] = useState("");
+  const [loadState, setLoadState] = useState<"loading" | "loaded" | "error">("loading");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const viewerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -78,6 +81,57 @@ function Viewer() {
       }`
     : "";
 
+  const safeHref = src
+    ? `/view?src=${encodeURIComponent(src)}&name=${encodeURIComponent(name)}&ar=1&profile=safe${
+        bakeParam === "0" ? "&bakeVertexColors=0" : ""
+      }${targetMeters ? `&targetMeters=${encodeURIComponent(targetMeters)}` : ""}`
+    : "";
+
+  useEffect(() => {
+    setLoadState("loading");
+    setLoadError(null);
+  }, [modelSrc]);
+
+  useEffect(() => {
+    const el = viewerRef.current;
+    if (!el || !modelSrc) return;
+    const onLoad = () => {
+      setLoadState("loaded");
+      setLoadError(null);
+    };
+    const onError = () => {
+      setLoadState("error");
+      // Fetch the failing URL once (same-origin) to surface the server's honest JSON error.
+      if (arNormalized && modelSrc.startsWith(window.location.origin)) {
+        void fetch(modelSrc, { method: "GET" })
+          .then(async (res) => {
+            if (res.ok) {
+              setLoadError("Model downloaded, but the 3D viewer could not parse it.");
+              return;
+            }
+            const text = await res.text().catch(() => "");
+            try {
+              const data = JSON.parse(text) as { message?: string; error?: string };
+              setLoadError(`HTTP ${res.status}: ${data.message ?? data.error ?? "Conversion failed"}`);
+            } catch {
+              setLoadError(`HTTP ${res.status}: ${text.slice(0, 140) || "AR normalization failed"}`);
+            }
+          })
+          .catch((err) => {
+            setLoadError(err instanceof Error ? err.message : "Failed to load normalized GLB");
+          });
+      } else {
+        setLoadError("Failed to load 3D model.");
+      }
+    };
+    el.addEventListener("load", onLoad);
+    el.addEventListener("error", onError);
+    return () => {
+      el.removeEventListener("load", onLoad);
+      el.removeEventListener("error", onError);
+    };
+  }, [ready, modelSrc, arNormalized]);
+
   return (
     <div className="min-h-screen bg-[#050505] text-[#ededed] flex flex-col">
       <header className="px-5 py-3 flex items-center justify-between border-b border-zinc-900">
@@ -90,7 +144,7 @@ function Viewer() {
         </Link>
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-4">
+      <main className="flex-1 flex items-center justify-center p-4 relative">
         {!src ? (
           <div className="text-center text-[11px] font-mono text-zinc-600 leading-6 max-w-sm">
             No model to show — this link is missing or points somewhere we don&apos;t serve.
@@ -100,25 +154,65 @@ function Viewer() {
             </Link>
           </div>
         ) : ready && modelSrc ? (
-          createElement("model-viewer", {
-            src: modelSrc,
-            alt: name,
-            "camera-controls": true,
-            "auto-rotate": true,
-            "auto-rotate-delay": 0,
-            "rotation-per-second": "20deg",
-            ar: true,
-            "ar-modes": "webxr scene-viewer quick-look",
-            "shadow-intensity": "1",
-            "environment-image": "neutral",
-            "touch-action": "pan-y",
-            style: {
-              width: "100%",
-              height: "min(78vh, 720px)",
-              maxWidth: "900px",
-              backgroundColor: "#050505"
-            }
-          })
+          <div className="w-full max-w-[900px] relative flex items-center justify-center">
+            {createElement("model-viewer", {
+              ref: viewerRef,
+              src: modelSrc,
+              alt: name,
+              "camera-controls": true,
+              "auto-rotate": true,
+              "auto-rotate-delay": 0,
+              "rotation-per-second": "20deg",
+              ar: true,
+              "ar-modes": "webxr scene-viewer quick-look",
+              "shadow-intensity": "1",
+              "environment-image": "neutral",
+              "touch-action": "pan-y",
+              style: {
+                width: "100%",
+                height: "min(78vh, 720px)",
+                maxWidth: "900px",
+                backgroundColor: "#050505"
+              }
+            })}
+            {loadState === "loading" ? (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <span className="px-3 py-1.5 bg-black/80 border border-zinc-800 text-[11px] font-mono text-zinc-400">
+                  {arNormalized
+                    ? `Normalizing (${arProfile} profile) and loading GLB…`
+                    : "Loading 3D model…"}
+                </span>
+              </div>
+            ) : null}
+            {loadState === "error" ? (
+              <div className="absolute inset-0 flex items-center justify-center p-4 bg-black/85">
+                <div className="max-w-md text-center text-[11px] font-mono text-zinc-300 leading-6 border border-zinc-800 p-4 bg-[#0a0a0a]">
+                  <p className="text-[#EF9F27] mb-1">Could not load model</p>
+                  <p className="text-zinc-400 mb-3 break-words">
+                    {loadError ?? "The AR conversion endpoint returned an error."}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    {arNormalized && arProfile === "high" && safeHref ? (
+                      <Link
+                        href={safeHref}
+                        className="px-2.5 py-1 border border-[#EF9F27] text-[#EF9F27] hover:bg-[#EF9F27] hover:text-black"
+                      >
+                        Try safe profile (100k / 10 MB)
+                      </Link>
+                    ) : null}
+                    {toggleHref ? (
+                      <Link
+                        href={toggleHref}
+                        className="px-2.5 py-1 border border-zinc-700 text-zinc-300 hover:border-zinc-500"
+                      >
+                        {arNormalized ? "Switch to raw GLB" : "Try AR-normalized GLB"}
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </div>
         ) : (
           <div className="text-[11px] font-mono text-zinc-700">
             {arNormalized ? "Normalizing model for AR…" : "Loading viewer…"}

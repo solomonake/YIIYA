@@ -59,7 +59,11 @@ const nextConfig = {
     instrumentationHook: enableInstrumentation,
     serverComponentsExternalPackages: [
       "@gltf-transform/core",
+      "@gltf-transform/extensions",
       "@gltf-transform/functions",
+      "draco3dgltf",
+      "meshoptimizer",
+      "sharp",
       "@opentelemetry/sdk-node",
       "@opentelemetry/api",
       "@opentelemetry/resources",

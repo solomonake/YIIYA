@@ -152,37 +152,50 @@ export async function GET(request: NextRequest) {
           : {})
       };
 
-      if (normalized.glb.byteLength > SERVERLESS_INLINE_CAP_BYTES && isVercelBlobConfigured()) {
-        const keyHash = createHash("sha256")
-          .update(
-            JSON.stringify({
-              from,
-              arProfile,
-              bakeVertexColors,
-              rawTargetMeters: Number.isFinite(rawTargetMeters) ? rawTargetMeters : null,
-              rawMaxTris: Number.isFinite(rawMaxTris) ? rawMaxTris : null,
-              rawMaxTex: Number.isFinite(rawMaxTex) ? rawMaxTex : null
-            })
-          )
-          .digest("hex")
-          .slice(0, 24);
-        const { put } = await import("@vercel/blob");
-        const blob = await put(`ar-norm/${keyHash}.glb`, normalized.glb, {
-          access: "public",
-          contentType: "model/gltf-binary",
-          addRandomSuffix: false,
-          allowOverwrite: true,
-          multipart: normalized.glb.byteLength > 10 * 1024 * 1024
-        });
-        return new Response(null, {
-          status: 307,
-          headers: {
-            Location: blob.url,
-            "Cache-Control": "public, max-age=3600",
-            "Access-Control-Allow-Origin": "*",
-            ...arHeaders
+      if (normalized.glb.byteLength > SERVERLESS_INLINE_CAP_BYTES) {
+        if (!isVercelBlobConfigured()) {
+          if (process.env.VERCEL === "1") {
+            return NextResponse.json(
+              {
+                error: "ar_output_exceeds_serverless_cap",
+                message: `Normalized GLB is ${(normalized.glb.byteLength / 1e6).toFixed(1)} MB (above Vercel's 4.5 MB inline response limit) and BLOB_READ_WRITE_TOKEN is not configured on this environment. Try &profile=safe or enable Vercel Blob.`,
+                bytesAfter: normalized.glb.byteLength
+              },
+              { status: 413 }
+            );
           }
-        });
+        } else {
+          const keyHash = createHash("sha256")
+            .update(
+              JSON.stringify({
+                from,
+                arProfile,
+                bakeVertexColors,
+                rawTargetMeters: Number.isFinite(rawTargetMeters) ? rawTargetMeters : null,
+                rawMaxTris: Number.isFinite(rawMaxTris) ? rawMaxTris : null,
+                rawMaxTex: Number.isFinite(rawMaxTex) ? rawMaxTex : null
+              })
+            )
+            .digest("hex")
+            .slice(0, 24);
+          const { put } = await import("@vercel/blob");
+          const blob = await put(`ar-norm/${keyHash}.glb`, normalized.glb, {
+            access: "public",
+            contentType: "model/gltf-binary",
+            addRandomSuffix: false,
+            allowOverwrite: true,
+            multipart: normalized.glb.byteLength > 10 * 1024 * 1024
+          });
+          return new Response(null, {
+            status: 307,
+            headers: {
+              Location: blob.url,
+              "Cache-Control": "public, max-age=3600",
+              "Access-Control-Allow-Origin": "*",
+              ...arHeaders
+            }
+          });
+        }
       }
 
       return fileResponse(normalized.glb, "model-ar.glb", "model/gltf-binary", arHeaders);
