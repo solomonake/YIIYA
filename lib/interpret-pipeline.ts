@@ -48,7 +48,7 @@ export type ThreeDBrief = {
   description: string;
   useCase: "hero_asset" | "environment_prop" | "character_accessory" | "modular_kit" | "concept";
   polygonBudget: "high" | "mid" | "low";
-  targetPlatform: "unreal" | "unity" | "blender" | "print" | "general";
+  targetPlatform: "unreal" | "unity" | "blender" | "print" | "ar" | "general";
   styleTags: string[];
   materialBrief: PBRMaterialBrief;
   needsLODChain: boolean;
@@ -265,7 +265,7 @@ Return ONLY valid JSON:
   "description": string,
   "useCase": "hero_asset" | "environment_prop" | "character_accessory" | "modular_kit" | "concept",
   "polygonBudget": "high" | "mid" | "low",
-  "targetPlatform": "unreal" | "unity" | "blender" | "print" | "general",
+  "targetPlatform": "unreal" | "unity" | "blender" | "print" | "ar" | "general",
   "styleTags": string[],
   "materialBrief": { "baseColor": string, "metalness": number, "roughness": number, "textureStyle": string },
   "needsLODChain": boolean,
@@ -289,6 +289,7 @@ Rules:
 - Unity -> targetPlatform=unity, priorityFormat=glb
 - Blender -> targetPlatform=blender, priorityFormat=glb
 - 3d print -> targetPlatform=print, priorityFormat=obj
+- Phone AR / Quick Look / Scene Viewer / view in room -> targetPlatform=ar, priorityFormat=glb
 - Populate sceneSlots only for multi_object_scene intent
 - suggestions: exactly 3 short follow-up prompts (3-6 words each) the user
   could tap next to refine THIS object — one about material/finish, one about
@@ -360,8 +361,23 @@ async function runDirector(body: InterpretRequestBody): Promise<ThreeDBrief> {
  * prompt classifier already understands object-vs-typography intent, so we
  * can still build a usable brief and let the provider cascade run.
  */
+function inferLocalTargetPlatform(transcript: string): ThreeDBrief["targetPlatform"] {
+  const lower = transcript.toLowerCase();
+  if (/\b(ar|quick\s*look|scene\s*viewer|in\s+my\s+room|in\s+my\s+space|augmented\s+reality)\b/.test(lower)) {
+    return "ar";
+  }
+  if (/\b(3d\s*print|stl|slicer|printable)\b/.test(lower)) {
+    return "print";
+  }
+  if (/\b(unreal|ue5)\b/.test(lower)) return "unreal";
+  if (/\bunity\b/.test(lower)) return "unity";
+  if (/\bblender\b/.test(lower)) return "blender";
+  return "general";
+}
+
 function localDirectorBrief(body: InterpretRequestBody): ThreeDBrief {
   const promptIntent = classifyPromptSubject(body.transcript);
+  const targetPlatform = inferLocalTargetPlatform(body.transcript);
   const description =
     promptIntent.kind === "object"
       ? `${promptIntent.generationPrompt}. No text, no letters, no typography.`
@@ -371,13 +387,13 @@ function localDirectorBrief(body: InterpretRequestBody): ThreeDBrief {
     primaryObject: promptIntent.subject,
     description,
     useCase: "concept",
-    polygonBudget: "mid",
-    targetPlatform: "general",
+    polygonBudget: targetPlatform === "ar" ? "mid" : "mid",
+    targetPlatform,
     styleTags: [],
     materialBrief: safeMaterial(null),
     needsLODChain: false,
     needsPhysicsMetadata: false,
-    priorityFormat: "glb",
+    priorityFormat: targetPlatform === "print" ? "obj" : "glb",
     confidence: 0.5
   };
 }

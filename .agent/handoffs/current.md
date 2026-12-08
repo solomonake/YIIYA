@@ -1,3 +1,25 @@
+## AR-Ready Compiler & Inspection Upgrade (Antigravity, 2026-12-08)
+
+Branch `antigravity/ar-ready-compiler`, based on `main` (`1af8a74`). Draft PR opened, not merged.
+
+- **GLB inspection (`lib/scene/glb-inspect.ts`)**: added `fileSizeBytes`, `originGroundOffsetRatio`, `usesWebpTextures`, and pure-JS PNG/JPEG/WebP header parsing for `maxTexturePx` when BIN chunk or data-URI images are present.
+- **AR readiness (`lib/scene/readiness.ts`, `lib/interpret-pipeline.ts`)**: wired `"ar"` into `ThreeDBrief["targetPlatform"]` and `destinationForTargetPlatform()`, resolved the `pivotCheck` vs. `restsOnGround` contradiction for AR (checks XZ horizontal centering when `destination === "ar"`), and added `AR file size` (`<= 10 MB`), `AR texture budget` (`<= 2048 px`, flags `EXT_texture_webp`), and `AR vertex colors` warning (`"vertex colors may not show on iOS"` when `COLOR_0` has no textures).
+- **AR GLB normalizer (`lib/scene/glb-optimizer.ts`, `lib/scene/mesh-metrics.ts`, `app/api/3d/convert/route.ts`, `app/view/viewer.tsx`, `scripts/normalize-ar-glb.mjs`)**:
+  - Added `arProfile`: `"high"` (default: no decimation unless `> 2M` tris or `> 80 MB`) and `"safe"` (`100k` tris, `10 MB`).
+  - Preserves `COLOR_0` through `dedup`/`prune`/`weld`/`simplify`/export; added `bakeVertexColors` option to bake `COLOR_0` into a compact PNG `baseColorTexture` atlas for iOS Quick Look (default on for `/api/3d/convert?ar=1`, override via `&bakeVertexColors=0`).
+  - Added exact symmetric surface-to-triangle Chamfer and Hausdorff shape-change measurement normalized by bbox diagonal; refuses any decimation with Chamfer shape change `> 1%` (`ShapeChangeExceededError`, HTTP `422` in `/api/3d/convert`).
+  - Keeps baked `min.y = 0` grounding (`center({ pivot: "below" })`) for Android Scene Viewer and WebXR.
+  - Offloads normalized GLBs `> 4 MB` to Vercel Blob (`307` redirect) when `BLOB_READ_WRITE_TOKEN` is configured so Vercel preview/prod stays within the 4.5 MB serverless body cap.
+- **Proof (`[MEASURED]`)**:
+  - `vitest run` (Node 22.16.0 via `scripts/agent-check.sh`): **31/31 test files, 186/186 tests pass**.
+  - `check-no-ts-nocheck.mjs` + `tsc --noEmit`: **exit 0** (3s).
+  - `next build` (with `build-typographic-font.mjs` + `build-photo-studio.mjs`): **exit 0** (18s, ESLint + typecheck + 20/20 static pages).
+  - Real `3d-arena` models run through `scripts/normalize-ar-glb.mjs` (commit `7ccea51c54a516056d45e089d0436b39dd7d8dd0`):
+    - `InstantMesh/a_bamboo_ladder.glb`: high keep-`COLOR_0` (`33,244 -> 33,244` tris, `0.67 -> 0.67 MB`, `minY/h -0.50 -> 0.00`, `COLOR_0` preserved); high + `--bake-vertex-colors` (`33,244 -> 33,244` tris, `0.67 -> 2.00 MB`, `128x128` 6 KB PNG atlas); safe `--max-triangles 15000` (`33,244 -> 13,800` tris, `0.67 -> 0.19 MB`, `COLOR_0` preserved, Chamfer `0.012%`, Hausdorff `0.091%`).
+    - `Meshy-7/a_baby_penguin.glb`: high (`1,864,390 -> 1,864,390` tris, `81.09 -> 60.14 MB`, `minY/h -0.50 -> 0.00`, zero decimation); safe (`1,864,390 -> 106,832` tris, `81.09 -> 6.72 MB`, Chamfer `0.108%`, Hausdorff `1.516%`).
+    - `Zaohaowu3D/a_red_sports_car_on_the_road.glb`: high (`500,000 -> 500,000` tris, `17.38 -> 14.68 MB`, `minY/h -0.50 -> 0.00`, zero decimation); safe (`500,000 -> 92,000` tris, `17.38 -> 2.61 MB`, Chamfer `0.004%`, Hausdorff `0.035%`).
+- **Next exact action**: founder tests the Vercel preview `/view` links (raw vs. `&ar=1`) on iPhone 16 and Android, then decides whether to mark the draft PR ready for merge.
+
 ## Round 25 · Cutouts on cluttered backdrops (Claude, 2026-11-09)
 
 Branch `claude/foreground-isolation-r25`, worktree `.claude/worktrees/foreground-r25`, based on `origin/main` 6be1cd0. Not merged, not deployed. The main checkout holds Kori's uncommitted rounds 4 to 24; this section does not replace that handoff.

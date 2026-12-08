@@ -17,6 +17,7 @@
 
 const GLB_MAGIC = 0x46546c67; // 'glTF' little-endian
 const CHUNK_JSON = 0x4e4f534a; // 'JSON' little-endian
+const CHUNK_BIN = 0x004e4942; // 'BIN\0' little-endian
 
 /** Placeholder route returns ~120 bytes; real provider meshes are ≥ 2KB. */
 export const MIN_GLB_BYTES = 2048;
@@ -61,6 +62,21 @@ export type GlbGeometry = {
   pivotOffsetRatio: number | null;
   /** True when the model rests on or above y=0 within a small tolerance. */
   restsOnGround: boolean | null;
+  /**
+   * Lowest Y coordinate divided by model height (negative means sunk below y=0,
+   * e.g. -0.50 for a centred model; ~0 means resting on the y=0 floor plane).
+   */
+  originGroundOffsetRatio?: number | null;
+  /** Total GLB file size in bytes (from header/range metadata when available). */
+  fileSizeBytes?: number;
+  /**
+   * Longest pixel side across embedded textures whose image headers were readable.
+   * Null when no embedded images exist or when only a leading JSON range slice
+   * was fetched without the binary chunk.
+   */
+  maxTexturePx?: number | null;
+  /** True if the glTF declares EXT_texture_webp or embeds a WebP image. */
+  usesWebpTextures?: boolean;
   compression: "draco" | "meshopt" | "none";
 };
 
@@ -93,6 +109,8 @@ type Gltf = {
     }>;
   }>;
   accessors?: Array<{ count?: number; min?: number[]; max?: number[] }>;
+  bufferViews?: Array<{ buffer?: number; byteOffset?: number; byteLength?: number }>;
+  images?: Array<{ bufferView?: number; mimeType?: string; uri?: string }>;
   materials?: unknown[];
   textures?: unknown[];
   extensionsUsed?: string[];
@@ -234,7 +252,8 @@ export function inspectGlbBuffer(bytes: Uint8Array, declaredSize?: number): GlbI
     return { ok: false, reason: "Unparseable glTF JSON chunk", sizeBytes, geometry: null };
   }
 
-  const geometry = readGeometry(gltf);
+  const binChunk = readBinChunkSlice(bytes, view, 20 + jsonLength);
+  const geometry = readGeometry(gltf, sizeBytes, binChunk);
 
   if (geometry.triangles > 0 && geometry.triangles < DEGENERATE_TRIANGLE_LIMIT) {
     return {
@@ -252,7 +271,7 @@ export function inspectGlbBuffer(bytes: Uint8Array, declaredSize?: number): GlbI
   return { ok: true, reason: null, sizeBytes, geometry };
 }
 
-function readGeometry(gltf: Gltf): GlbGeometry {
+function readGeometry(gltf: Gltf, sizeBytes: number, binChunk: Uint8Array | null): GlbGeometry {
   const accessors = gltf.accessors ?? [];
   const meshes = gltf.meshes ?? [];
   const nodes = gltf.nodes ?? [];
@@ -288,6 +307,7 @@ function readGeometry(gltf: Gltf): GlbGeometry {
 
   const bounds = computeBounds(gltf, nodes, meshes, accessors);
   const extensions = gltf.extensionsUsed ?? [];
+  const { maxTexturePx, usesWebpTextures } = inspectImages(gltf, extensions, binChunk);
 
   return {
     triangles,
@@ -303,12 +323,191 @@ function readGeometry(gltf: Gltf): GlbGeometry {
     bounds,
     pivotOffsetRatio: bounds ? pivotOffsetRatio(bounds) : null,
     restsOnGround: bounds ? Math.abs(bounds.min[1]) <= bounds.maxDimension * 0.02 : null,
+    originGroundOffsetRatio:
+      bounds && bounds.size[1] > 0 ? bounds.min[1] / bounds.size[1] : null,
+    fileSizeBytes: sizeBytes,
+    maxTexturePx,
+    usesWebpTextures,
     compression: extensions.includes("KHR_draco_mesh_compression")
       ? "draco"
       : extensions.includes("EXT_meshopt_compression")
         ? "meshopt"
         : "none"
   };
+}
+
+function readBinChunkSlice(
+  bytes: Uint8Array,
+  view: DataView,
+  binHeaderOffset: number
+): Uint8Array | null {
+  if (bytes.byteLength < binHeaderOffset + 8) return null;
+  const binLength = view.getUint32(binHeaderOffset, true);
+  const binType = view.getUint32(binHeaderOffset + 4, true);
+  if (binType !== CHUNK_BIN || binLength <= 0) return null;
+  const start = binHeaderOffset + 8;
+  const end = Math.min(bytes.byteLength, start + binLength);
+  return end > start ? bytes.subarray(start, end) : null;
+}
+
+function inspectImages(
+  gltf: Gltf,
+  extensions: string[],
+  binChunk: Uint8Array | null
+): { maxTexturePx: number | null; usesWebpTextures: boolean } {
+  const images = gltf.images ?? [];
+  const bufferViews = gltf.bufferViews ?? [];
+
+  let usesWebpTextures = extensions.includes("EXT_texture_webp");
+  let maxTexturePx: number | null = null;
+
+  for (const img of images) {
+    if (
+      img.mimeType?.toLowerCase() === "image/webp" ||
+      img.uri?.toLowerCase().startsWith("data:image/webp")
+    ) {
+      usesWebpTextures = true;
+    }
+
+    let imgBytes: Uint8Array | null = null;
+    if (typeof img.bufferView === "number" && binChunk) {
+      const bv = bufferViews[img.bufferView];
+      if (bv && typeof bv.byteLength === "number" && bv.byteLength > 0) {
+        const offset = bv.byteOffset ?? 0;
+        if (offset >= 0 && offset < binChunk.byteLength) {
+          const end = Math.min(binChunk.byteLength, offset + bv.byteLength);
+          imgBytes = binChunk.subarray(offset, end);
+        }
+      }
+    } else if (typeof img.uri === "string" && img.uri.startsWith("data:")) {
+      imgBytes = decodeDataUriBytes(img.uri);
+    }
+
+    if (!imgBytes) continue;
+    const dims = parseImageDimensions(imgBytes);
+    if (dims) {
+      const longest = Math.max(dims[0], dims[1]);
+      if (maxTexturePx === null || longest > maxTexturePx) {
+        maxTexturePx = longest;
+      }
+    }
+  }
+
+  return { maxTexturePx, usesWebpTextures };
+}
+
+function decodeDataUriBytes(uri: string): Uint8Array | null {
+  const comma = uri.indexOf(",");
+  if (comma < 0) return null;
+  const header = uri.slice(0, comma).toLowerCase();
+  if (!header.includes(";base64")) return null;
+  // Image headers fit inside the first few KB; cap decoding for speed.
+  const b64 = uri.slice(comma + 1, comma + 1 + 65_536);
+  try {
+    if (typeof Buffer !== "undefined") {
+      return new Uint8Array(Buffer.from(b64, "base64"));
+    }
+    const binary = atob(b64);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      out[i] = binary.charCodeAt(i);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/** Parse width/height from PNG, JPEG, or WebP headers without external deps. */
+export function parseImageDimensions(bytes: Uint8Array): [number, number] | null {
+  if (bytes.byteLength < 11) return null;
+
+  // PNG: 8-byte signature + IHDR chunk (width at 16, height at 20, big-endian).
+  if (
+    bytes.byteLength >= 24 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const width = view.getUint32(16, false);
+    const height = view.getUint32(20, false);
+    return width > 0 && height > 0 ? [width, height] : null;
+  }
+
+  // WebP: RIFF....WEBP followed by VP8X, VP8 , or VP8L chunk.
+  if (
+    bytes.byteLength >= 25 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    const fourcc = String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]);
+    if (fourcc === "VP8X" && bytes.byteLength >= 30) {
+      const width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
+      const height = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
+      return width > 0 && height > 0 ? [width, height] : null;
+    }
+    if (fourcc === "VP8 " && bytes.byteLength >= 30) {
+      if (bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
+        const width = (bytes[26] | (bytes[27] << 8)) & 0x3fff;
+        const height = (bytes[28] | (bytes[29] << 8)) & 0x3fff;
+        return width > 0 && height > 0 ? [width, height] : null;
+      }
+    }
+    if (fourcc === "VP8L" && bytes.byteLength >= 25 && bytes[20] === 0x2f) {
+      const bits =
+        bytes[21] | (bytes[22] << 8) | (bytes[23] << 16) | (bytes[24] << 24);
+      const width = (bits & 0x3fff) + 1;
+      const height = ((bits >>> 14) & 0x3fff) + 1;
+      return width > 0 && height > 0 ? [width, height] : null;
+    }
+  }
+
+  // JPEG: SOI (FF D8) then marker scan until SOF0..SOF15 (excluding DHT/DAC/JPG).
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let offset = 2;
+    while (offset + 4 <= bytes.byteLength) {
+      if (bytes[offset] !== 0xff) {
+        offset += 1;
+        continue;
+      }
+      while (offset < bytes.byteLength && bytes[offset] === 0xff) {
+        offset += 1;
+      }
+      if (offset >= bytes.byteLength) break;
+      const marker = bytes[offset];
+      offset += 1;
+
+      if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+      if (offset + 2 > bytes.byteLength) break;
+
+      const segLen = (bytes[offset] << 8) | bytes[offset + 1];
+      if (segLen < 2) break;
+
+      const isSof =
+        (marker >= 0xc0 && marker <= 0xc3) ||
+        (marker >= 0xc5 && marker <= 0xc7) ||
+        (marker >= 0xc9 && marker <= 0xcb) ||
+        (marker >= 0xcd && marker <= 0xcf);
+      if (isSof && offset + 7 <= bytes.byteLength) {
+        const height = (bytes[offset + 3] << 8) | bytes[offset + 4];
+        const width = (bytes[offset + 5] << 8) | bytes[offset + 6];
+        return width > 0 && height > 0 ? [width, height] : null;
+      }
+
+      offset += segLen;
+    }
+  }
+
+  return null;
 }
 
 /**

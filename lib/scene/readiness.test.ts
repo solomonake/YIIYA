@@ -212,12 +212,83 @@ describe("evaluateReadiness", () => {
     expect(report.checks.some((check) => check.label === "Watertight solid")).toBe(true);
   });
 
-  it("maps engine and DCC targets onto animation, and unknown onto portfolio", () => {
+  it("maps engine and DCC targets onto animation, ar onto ar, and unknown onto portfolio", () => {
+    expect(destinationForTargetPlatform("ar")).toBe("ar");
     expect(destinationForTargetPlatform("unreal")).toBe("animation");
     expect(destinationForTargetPlatform("unity")).toBe("animation");
     expect(destinationForTargetPlatform("blender")).toBe("animation");
     expect(destinationForTargetPlatform("general")).toBe("portfolio");
     expect(destinationForTargetPlatform("something-else")).toBe("portfolio");
+  });
+
+  it("allows base-grounded AR assets to pass both pivot and ground checks", () => {
+    const groundedAr = evaluateReadiness(
+      geometry({
+        bounds: {
+          min: [-0.2, 0, -0.2],
+          max: [0.2, 1.0, 0.2],
+          size: [0.4, 1.0, 0.4],
+          center: [0, 0.5, 0],
+          maxDimension: 1.0
+        },
+        pivotOffsetRatio: 0.5,
+        restsOnGround: true,
+        originGroundOffsetRatio: 0,
+        fileSizeBytes: 3_200_000,
+        maxTexturePx: 1024,
+        usesWebpTextures: false
+      }),
+      { ...brief, destination: "ar" }
+    );
+
+    expect(find(groundedAr.checks, "Pivot and origin").status).toBe("ready");
+    expect(find(groundedAr.checks, "Ground placement").status).toBe("ready");
+    expect(find(groundedAr.checks, "AR file size").status).toBe("ready");
+    expect(find(groundedAr.checks, "AR texture budget").status).toBe("ready");
+    expect(groundedAr.label).toBe("handoff");
+  });
+
+  it("flags oversized AR files and WebP or >2048px textures", () => {
+    const heavyAr = evaluateReadiness(
+      geometry({
+        fileSizeBytes: 17_400_000,
+        maxTexturePx: 4096,
+        usesWebpTextures: true,
+        restsOnGround: false,
+        originGroundOffsetRatio: -0.5
+      }),
+      { ...brief, destination: "ar" }
+    );
+
+    expect(find(heavyAr.checks, "AR file size").status).toBe("needs-work");
+    expect(find(heavyAr.checks, "AR texture budget").status).toBe("needs-work");
+    expect(find(heavyAr.checks, "AR texture budget").detail).toMatch(/EXT_texture_webp/);
+    expect(find(heavyAr.checks, "Ground placement").detail).toMatch(/-50%/);
+  });
+
+  it("warns when an AR asset relies on vertex colors without textures (iOS Quick Look)", () => {
+    const vertexColored = evaluateReadiness(
+      geometry({
+        hasVertexColors: true,
+        textures: 0,
+        hasUvs: false
+      }),
+      { ...brief, destination: "ar" }
+    );
+
+    const vcCheck = find(vertexColored.checks, "AR vertex colors");
+    expect(vcCheck.status).toBe("needs-work");
+    expect(vcCheck.detail).toMatch(/vertex colors may not show on iOS/i);
+
+    const baked = evaluateReadiness(
+      geometry({
+        hasVertexColors: false,
+        textures: 1,
+        hasUvs: true
+      }),
+      { ...brief, destination: "ar" }
+    );
+    expect(baked.checks.some((c) => c.label === "AR vertex colors")).toBe(false);
   });
 
   it("excludes unverifiable checks from the score", () => {

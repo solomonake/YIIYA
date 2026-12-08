@@ -4,7 +4,8 @@ import {
   DEGENERATE_TRIANGLE_LIMIT,
   inspectGlbBuffer,
   inspectGlbUrl,
-  MIN_GLB_BYTES
+  MIN_GLB_BYTES,
+  parseImageDimensions
 } from "@/lib/scene/glb-inspect";
 
 /** Build a syntactically valid GLB whose JSON chunk is `gltf`. */
@@ -221,6 +222,71 @@ describe("inspectGlbBuffer", () => {
     const result = inspectGlbBuffer(partial, REAL_SIZE);
     expect(result.ok).toBe(false);
     expect(result.reason).toBe("json_chunk_truncated");
+  });
+
+  it("reports originGroundOffsetRatio, fileSizeBytes, WebP flag, and embedded PNG dimensions", () => {
+    // Build a minimal 24-byte PNG header declaring 4096 x 2048.
+    const pngHeader = new Uint8Array(24);
+    pngHeader.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    const pngView = new DataView(pngHeader.buffer);
+    pngView.setUint32(16, 4096, false);
+    pngView.setUint32(20, 2048, false);
+
+    const gltf = {
+      ...meshGltf(600, { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] }),
+      extensionsUsed: ["EXT_texture_webp"],
+      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: pngHeader.byteLength }],
+      images: [{ bufferView: 0, mimeType: "image/png" }],
+      textures: [{ source: 0 }]
+    };
+
+    const json = new TextEncoder().encode(JSON.stringify(gltf));
+    const jsonPad = (4 - (json.byteLength % 4)) % 4;
+    const jsonChunkLen = json.byteLength + jsonPad;
+    const binPad = (4 - (pngHeader.byteLength % 4)) % 4;
+    const binChunkLen = pngHeader.byteLength + binPad;
+    const total = 12 + 8 + jsonChunkLen + 8 + binChunkLen;
+
+    const bytes = new Uint8Array(total);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(0, 0x46546c67, true);
+    view.setUint32(4, 2, true);
+    view.setUint32(8, total, true);
+    view.setUint32(12, jsonChunkLen, true);
+    view.setUint32(16, 0x4e4f534a, true);
+    bytes.set(json, 20);
+    bytes.fill(0x20, 20 + json.byteLength, 20 + jsonChunkLen);
+
+    const binOff = 20 + jsonChunkLen;
+    view.setUint32(binOff, binChunkLen, true);
+    view.setUint32(binOff + 4, 0x004e4942, true);
+    bytes.set(pngHeader, binOff + 8);
+
+    const result = inspectGlbBuffer(bytes, 12_500_000);
+    expect(result.ok).toBe(true);
+    expect(result.geometry?.originGroundOffsetRatio).toBeCloseTo(-0.5, 5);
+    expect(result.geometry?.restsOnGround).toBe(false);
+    expect(result.geometry?.fileSizeBytes).toBe(12_500_000);
+    expect(result.geometry?.usesWebpTextures).toBe(true);
+    expect(result.geometry?.maxTexturePx).toBe(4096);
+  });
+
+  it("parses PNG, JPEG, and WebP VP8X headers", () => {
+    const jpeg = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x04, 0x00, 0x08, 0x00
+    ]);
+    expect(parseImageDimensions(jpeg)).toEqual([2048, 1024]);
+
+    const webp = new Uint8Array(30);
+    webp.set(new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8X"), 0);
+    // width - 1 = 1023 (0x0003ff), height - 1 = 511 (0x0001ff)
+    webp[24] = 0xff;
+    webp[25] = 0x03;
+    webp[26] = 0x00;
+    webp[27] = 0xff;
+    webp[28] = 0x01;
+    webp[29] = 0x00;
+    expect(parseImageDimensions(webp)).toEqual([1024, 512]);
   });
 });
 

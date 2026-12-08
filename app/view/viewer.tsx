@@ -22,7 +22,16 @@ function Viewer() {
   const params = useSearchParams();
   const rawSrc = params.get("src") ?? "";
   const name = (params.get("name") ?? "3D asset").slice(0, 80);
+  const arNormalized = params.get("ar") === "1";
+  const arProfile = params.get("profile")?.toLowerCase() === "safe" ? "safe" : "high";
+  const bakeParam = params.get("bakeVertexColors");
+  const targetMeters = params.get("targetMeters") ?? "";
   const [ready, setReady] = useState(false);
+  const [origin, setOrigin] = useState("");
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
 
   // Load model-viewer as a module and only render the custom element once it's
   // actually defined — more reliable than next/script for ESM custom elements.
@@ -53,6 +62,21 @@ function Viewer() {
   // an open "render any URL" viewer while still covering every real asset
   // (Vercel Blob, our proxy, and the known provider CDNs).
   const src = isAllowedProviderUrl(rawSrc) ? rawSrc : "";
+  const normalizedQuery =
+    src && origin
+      ? `${origin}/api/3d/convert?from=${encodeURIComponent(src)}&to=glb&ar=1&profile=${arProfile}${
+          bakeParam === "0" ? "&bakeVertexColors=0" : ""
+        }${targetMeters ? `&targetMeters=${encodeURIComponent(targetMeters)}` : ""}`
+      : "";
+  const modelSrc = arNormalized ? normalizedQuery : src;
+
+  const toggleHref = src
+    ? `/view?src=${encodeURIComponent(src)}&name=${encodeURIComponent(name)}${
+        arNormalized ? "" : `&ar=1&profile=${arProfile}`
+      }${bakeParam === "0" ? "&bakeVertexColors=0" : ""}${
+        targetMeters ? `&targetMeters=${encodeURIComponent(targetMeters)}` : ""
+      }`
+    : "";
 
   return (
     <div className="min-h-screen bg-[#050505] text-[#ededed] flex flex-col">
@@ -75,9 +99,9 @@ function Viewer() {
               Generate one in the studio →
             </Link>
           </div>
-        ) : ready ? (
+        ) : ready && modelSrc ? (
           createElement("model-viewer", {
-            src,
+            src: modelSrc,
             alt: name,
             "camera-controls": true,
             "auto-rotate": true,
@@ -96,14 +120,25 @@ function Viewer() {
             }
           })
         ) : (
-          <div className="text-[11px] font-mono text-zinc-700">Loading viewer…</div>
+          <div className="text-[11px] font-mono text-zinc-700">
+            {arNormalized ? "Normalizing model for AR…" : "Loading viewer…"}
+          </div>
         )}
       </main>
 
-      <footer className="px-5 py-3 text-center border-t border-zinc-900">
+      <footer className="px-5 py-3 flex flex-wrap items-center justify-center gap-3 border-t border-zinc-900">
         <span className="text-[10px] font-mono text-zinc-700">
-          {name} · built with <span className="text-zinc-500">YIIYA</span> — say it, get a 3D asset
+          {name} · {arNormalized ? `AR-normalized (${arProfile})` : "raw GLB"} · built with{" "}
+          <span className="text-zinc-500">YIIYA</span>
         </span>
+        {toggleHref ? (
+          <Link
+            href={toggleHref}
+            className="text-[10px] font-mono text-[#EF9F27] hover:underline"
+          >
+            {arNormalized ? "Switch to raw GLB" : "Try AR-normalized GLB"}
+          </Link>
+        ) : null}
       </footer>
     </div>
   );

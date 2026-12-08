@@ -44,6 +44,12 @@ export const TRIANGLE_BUDGETS: Record<AssetDestination, number> = {
   portfolio: 1_000_000
 };
 
+/** Google Scene Viewer recommended file-size ceiling (10 MB, decimal). */
+export const AR_MAX_FILE_BYTES = 10_000_000;
+
+/** Google Scene Viewer & Apple Quick Look texture resolution ceiling (2048 px). */
+export const AR_MAX_TEXTURE_PX = 2048;
+
 /** Pivot further than this fraction of the model size reads as off-centre. */
 const PIVOT_TOLERANCE = 0.12;
 
@@ -59,6 +65,8 @@ const PLAUSIBLE_MAX_METRES = 50;
  */
 export function destinationForTargetPlatform(platform: string): AssetDestination {
   switch (platform) {
+    case "ar":
+      return "ar";
     case "print":
       return "print";
     // Realtime engines and DCC tools all care about rig/animation readiness.
@@ -81,7 +89,7 @@ export function evaluateReadiness(
     unitScaleCheck(geometry, brief),
     uvCheck(geometry, brief),
     normalsCheck(geometry),
-    pivotCheck(geometry),
+    pivotCheck(geometry, brief.destination),
     materialCheck(geometry),
     ...destinationChecks(geometry, brief.destination)
   ];
@@ -256,9 +264,30 @@ function normalsCheck(geometry: GlbGeometry): ReadinessCheck {
       };
 }
 
-function pivotCheck(geometry: GlbGeometry): ReadinessCheck {
+function pivotCheck(geometry: GlbGeometry, destination: AssetDestination): ReadinessCheck {
   if (geometry.pivotOffsetRatio === null) {
     return { label: "Pivot and origin", status: "planned", detail: "Needs a bounding box." };
+  }
+
+  // AR-ready models sit on y=0 with origin at the base centre, so centre.y is
+  // intentionally +0.5*height. Evaluate horizontal (XZ) centering for AR so a
+  // properly grounded asset does not contradict Ground placement.
+  if (destination === "ar" && geometry.bounds && geometry.bounds.maxDimension > 0) {
+    const [cx, , cz] = geometry.bounds.center;
+    const xzRatio = Math.hypot(cx, cz) / geometry.bounds.maxDimension;
+    if (xzRatio <= PIVOT_TOLERANCE) {
+      return {
+        label: "Pivot and origin",
+        status: "ready",
+        detail: "Origin is horizontally centred under the model."
+      };
+    }
+    return {
+      label: "Pivot and origin",
+      status: "needs-work",
+      detail: `Horizontal pivot is offset by ${(xzRatio * 100).toFixed(0)}% of the model size.`,
+      fix: "Centre the mesh on X and Z with its base on y=0."
+    };
   }
 
   if (geometry.pivotOffsetRatio <= PIVOT_TOLERANCE) {
@@ -340,8 +369,76 @@ function destinationChecks(
         }
       ];
 
-    case "ar":
-      return [
+    case "ar": {
+      const groundOffset = geometry.originGroundOffsetRatio;
+      const groundDetail =
+        geometry.restsOnGround === false
+          ? typeof groundOffset === "number"
+            ? `Lowest point is at ${(groundOffset * 100).toFixed(0)}% of model height relative to y=0; it will ${groundOffset < 0 ? "sink" : "float"} if the viewer anchors the origin.`
+            : "Model does not rest on the y=0 plane; it will float or sink when placed."
+          : geometry.restsOnGround === true
+            ? "Base rests on y=0."
+            : undefined;
+
+      const fileSizeCheck: ReadinessCheck =
+        typeof geometry.fileSizeBytes === "number" && geometry.fileSizeBytes > 0
+          ? geometry.fileSizeBytes <= AR_MAX_FILE_BYTES
+            ? {
+                label: "AR file size",
+                status: "ready",
+                detail: `${(geometry.fileSizeBytes / 1_000_000).toFixed(1)} MB, within the 10 MB Scene Viewer budget.`
+              }
+            : {
+                label: "AR file size",
+                status: "needs-work",
+                detail: `${(geometry.fileSizeBytes / 1_000_000).toFixed(1)} MB, over the 10 MB mobile AR recommendation.`,
+                fix: "Run AR normalization to decimate triangles and resize textures under 10 MB."
+              }
+          : {
+              label: "AR file size",
+              status: "planned",
+              detail: "File size was not reported during inspection."
+            };
+
+      let textureCheck: ReadinessCheck;
+      if (geometry.textures === 0) {
+        textureCheck = {
+          label: "AR texture budget",
+          status: "ready",
+          detail: "No embedded textures to decode on mobile GPU."
+        };
+      } else if (geometry.usesWebpTextures) {
+        const pxNote =
+          typeof geometry.maxTexturePx === "number" ? ` (max ${geometry.maxTexturePx} px)` : "";
+        textureCheck = {
+          label: "AR texture budget",
+          status: "needs-work",
+          detail: `Uses WebP textures (EXT_texture_webp)${pxNote}, which Google Scene Viewer docs do not list as supported.`,
+          fix: "Re-encode textures to JPEG or PNG at <= 2048 px for cross-platform AR."
+        };
+      } else if (typeof geometry.maxTexturePx === "number") {
+        textureCheck =
+          geometry.maxTexturePx <= AR_MAX_TEXTURE_PX
+            ? {
+                label: "AR texture budget",
+                status: "ready",
+                detail: `Max texture ${geometry.maxTexturePx} px, within the ${AR_MAX_TEXTURE_PX} px mobile AR limit.`
+              }
+            : {
+                label: "AR texture budget",
+                status: "needs-work",
+                detail: `Max texture is ${geometry.maxTexturePx} px, above the ${AR_MAX_TEXTURE_PX} px mobile AR ceiling.`,
+                fix: `Downscale embedded textures to <= ${AR_MAX_TEXTURE_PX} px.`
+              };
+      } else {
+        textureCheck = {
+          label: "AR texture budget",
+          status: "planned",
+          detail: "Embedded texture dimensions require reading the binary GLB chunk."
+        };
+      }
+
+      const arChecks: ReadinessCheck[] = [
         {
           label: "Ground placement",
           status:
@@ -350,13 +447,24 @@ function destinationChecks(
               : geometry.restsOnGround
                 ? "ready"
                 : "needs-work",
-          detail:
-            geometry.restsOnGround === false
-              ? "Model does not rest on the y=0 plane; it will float or sink when placed."
-              : undefined,
+          detail: groundDetail,
           fix: geometry.restsOnGround === false ? "Translate the mesh so its base sits at y=0." : undefined
-        }
+        },
+        fileSizeCheck,
+        textureCheck
       ];
+
+      if (geometry.hasVertexColors && geometry.textures === 0) {
+        arChecks.push({
+          label: "AR vertex colors",
+          status: "needs-work",
+          detail: "Uses COLOR_0 with no textures: vertex colors may not show on iOS.",
+          fix: "Bake COLOR_0 vertex colors into a baseColor texture (bakeVertexColors=1) for iOS Quick Look."
+        });
+      }
+
+      return arChecks;
+    }
 
     default:
       return [];
