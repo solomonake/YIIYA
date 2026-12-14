@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { trackProductEvent } from "@/lib/analytics/browser";
+import { MAX_GENERATION_DURATION_MS, resolveGenerationOutcome, type GenerationMode, type GenerationRunState } from "@/lib/analytics/core";
 import { useYiiyaStore } from "@/lib/store";
 import type { GeneratedAsset, PipelineEvent } from "@/lib/interpret-pipeline";
 import { getSupabaseBrowserClient } from "@/lib/supabase-client";
@@ -75,7 +76,46 @@ export function useSpeechInterpreter() {
     referenceImage
   } = useYiiyaStore();
 
-  const runTranscriptThroughPipeline = useCallback(async (transcript: string, opts?: { forceGenerate?: boolean; editMode?: "restyle" }) => {
+  const activeRunRef = useRef<GenerationRunState & { mode: GenerationMode; startedAt: number; startedSent: boolean; reported: boolean } | null>(null);
+
+  const notePipeline = (event: PipelineEvent) => {
+    const run = activeRunRef.current;
+    if (!run || run.reported) return;
+    if (event.type === "generating" && event.log.startsWith("[CACHE]")) run.cacheHit = true;
+    if (run.cacheHit) {
+      if (event.type === "asset_ready") run.sawAsset = true;
+      return;
+    }
+    if ((event.type === "generating" || event.type === "asset_ready") && !run.startedSent) {
+      run.startedSent = true;
+      run.startedAt = Date.now();
+      trackProductEvent("generation_started", { mode: run.mode });
+    }
+    if (event.type === "asset_ready") run.sawAsset = true;
+    if (event.type === "clarify") run.sawClarify = true;
+    if (event.type === "error") run.errorCategory = event.code === "no_mesh" ? "no_mesh" : "pipeline";
+  };
+
+  const finishRun = (run: NonNullable<typeof activeRunRef.current>) => {
+    if (run.reported) return;
+    run.reported = true;
+    if (activeRunRef.current === run) activeRunRef.current = null;
+    const outcome = resolveGenerationOutcome(run);
+    if (outcome.type === "none") return;
+    if (!run.startedSent) {
+      run.startedSent = true;
+      run.startedAt = Date.now();
+      trackProductEvent("generation_started", { mode: run.mode });
+    }
+    if (outcome.type === "success") {
+      const durationMs = Math.max(0, Date.now() - run.startedAt);
+      trackProductEvent("generation_succeeded", { mode: run.mode, durationMs: Math.min(durationMs, MAX_GENERATION_DURATION_MS) });
+    } else {
+      trackProductEvent("generation_failed", { errorCategory: outcome.errorCategory });
+    }
+  };
+
+  const runTranscriptThroughPipeline = useCallback(async (transcript: string, opts?: { forceGenerate?: boolean; editMode?: "restyle"; mode?: GenerationMode }) => {
     if (!transcript.trim()) return;
 
     const store = useYiiyaStore.getState();
@@ -156,6 +196,14 @@ export function useSpeechInterpreter() {
     addLog(`[USER] ${transcript}`);
     store.addConversationMessage({ role: "user", content: transcript });
 
+    const mode: GenerationMode = opts?.mode === "voice" || opts?.mode === "photo" || opts?.mode === "text" ? opts.mode : "text";
+    const run: GenerationRunState & { mode: GenerationMode; startedAt: number; startedSent: boolean; reported: boolean } = {
+      mode, startedAt: Date.now(), startedSent: false, reported: false,
+      sawAsset: false, sawClarify: false, cacheHit: false,
+      errorCategory: null, transport: "ok"
+    };
+    activeRunRef.current = run;
+
     abortControllerRef.current?.abort();
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
@@ -164,12 +212,15 @@ export function useSpeechInterpreter() {
     // network dropped). Abort and surface an error instead of spinning forever.
     // The server sends a heartbeat every 10s, so this only fires on real stalls.
     const WATCHDOG_MS = 35_000;
+    let ownWatchdog: ReturnType<typeof setTimeout> | null = null;
     const armWatchdog = () => {
-      if (watchdogRef.current) clearTimeout(watchdogRef.current);
-      watchdogRef.current = setTimeout(() => {
+      if (ownWatchdog) clearTimeout(ownWatchdog);
+      ownWatchdog = setTimeout(() => {
         addLog("[ERROR] Generation stalled — no response in 35s. Aborted, please try again.");
+        if (activeRunRef.current === run) run.transport = "stalled";
         abortController.abort();
       }, WATCHDOG_MS);
+      watchdogRef.current = ownWatchdog;
     };
     armWatchdog();
 
@@ -222,6 +273,7 @@ export function useSpeechInterpreter() {
       }
 
       if (!res.ok || !res.body) {
+        run.transport = "request";
         addLog(`[ERROR] Pipeline request failed: ${res.status}`);
         return;
       }
@@ -243,6 +295,7 @@ export function useSpeechInterpreter() {
           try {
             const event = JSON.parse(line.slice(6)) as PipelineEvent | { type: "heartbeat" };
             if (event.type === "heartbeat") continue;
+            notePipeline(event);
             handlePipelineEvent(event, transcript);
           } catch {
             /* skip malformed events */
@@ -251,14 +304,18 @@ export function useSpeechInterpreter() {
       }
     } catch (err) {
       if ((err as Error).name === "AbortError") {
-        // User cancelled — no error to show
+        if (run.transport !== "stalled") run.transport = "cancelled";
       } else if (err instanceof TypeError && (err.message.includes("fetch") || err.message.includes("network") || err.message.includes("Failed"))) {
+        run.transport = "network";
         addLog("[ERROR] Network error — check your connection and try again.");
       } else {
+        run.transport = "exception";
         addLog(`[ERROR] ${err instanceof Error ? err.message : "Pipeline error"}`);
       }
     } finally {
-      if (watchdogRef.current) clearTimeout(watchdogRef.current);
+      finishRun(run);
+      if (ownWatchdog) clearTimeout(ownWatchdog);
+      if (watchdogRef.current === ownWatchdog) watchdogRef.current = null;
       useYiiyaStore.getState().setGeneratingAssetId(null);
       setIsInterpreting(false);
       setInterimTranscript("");
@@ -381,7 +438,7 @@ export function useSpeechInterpreter() {
       setIsListening(false);
       const transcript = transcriptAccumRef.current.trim();
       if (transcript) {
-        void runTranscriptThroughPipeline(transcript);
+        void runTranscriptThroughPipeline(transcript, { mode: "voice" });
       }
     };
 
@@ -409,7 +466,8 @@ export function useSpeechInterpreter() {
     const img = useYiiyaStore.getState().referenceImage;
     if (!img) return;
     void runTranscriptThroughPipeline(
-      "Reconstruct the object in this photo as a clean, production-ready 3D asset."
+      "Reconstruct the object in this photo as a clean, production-ready 3D asset.",
+      { mode: "photo" }
     );
   }, [runTranscriptThroughPipeline]);
 
@@ -430,8 +488,8 @@ export function useSpeechInterpreter() {
     }
   }, [isListening, startListening, stopListening]);
 
-  const submitManualTranscript = useCallback((text: string, opts?: { forceGenerate?: boolean; editMode?: "restyle" }) => {
-    if (text.trim()) void runTranscriptThroughPipeline(text.trim(), opts);
+  const submitManualTranscript = useCallback((text: string, opts?: { forceGenerate?: boolean; editMode?: "restyle"; mode?: GenerationMode }) => {
+    if (text.trim()) void runTranscriptThroughPipeline(text.trim(), { ...opts, mode: opts?.mode ?? "text" });
   }, [runTranscriptThroughPipeline]);
 
   // Hold-Space shortcut

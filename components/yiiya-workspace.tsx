@@ -165,7 +165,7 @@ function AssetCard({ asset, isActive, onClick }: { asset: GeneratedAsset; isActi
                 key={fmt}
                 href={url}
                 download={`${asset.name}.${fmt}`}
-                onClick={e => { e.stopPropagation(); trackProductEvent("export_requested", fmt); }}
+                onClick={e => { e.stopPropagation(); trackProductEvent("export_requested", { format: fmt }); }}
                 className="text-[8px] font-mono px-1.5 py-0.5 border border-zinc-700 rounded-sm text-zinc-400 hover:text-zinc-100 hover:border-zinc-500 transition-colors"
               >
                 .{fmt.toUpperCase()}
@@ -997,7 +997,7 @@ export function YiiyaWorkspace() {
     url.search = params.toString();
     window.history.replaceState({}, "", url.toString());
 
-    autoSubmit("Generate a 3D model of this object.");
+    autoSubmit("Generate a 3D model of this object.", { mode: "photo" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [referenceImage]);
 
@@ -1037,7 +1037,7 @@ export function YiiyaWorkspace() {
         ? `[CAPTURE] Generating "${next.name}" — ${position} more queued after this.`
         : `[CAPTURE] Generating "${next.name}".`
     );
-    autoSubmit("Generate a 3D model of this object.");
+    autoSubmit("Generate a 3D model of this object.", { mode: "photo" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isQueueInterpreting, captureQueueLength]);
 
