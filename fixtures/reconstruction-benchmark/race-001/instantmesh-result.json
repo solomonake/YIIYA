@@ -1,0 +1,28 @@
+{
+  "candidate": "instantmesh",
+  "artifact_success_reward": 0,
+  "visual_reward": null,
+  "cost_usd": null,
+  "automatic_promotion": false,
+  "events": [
+    {
+      "stage": "submit /preprocess",
+      "seconds": 0.185
+    },
+    {
+      "stage": "complete /preprocess",
+      "seconds": 1.397
+    },
+    {
+      "stage": "submit /generate_mvs",
+      "seconds": 1.397
+    }
+  ],
+  "status": "failed",
+  "attempted": true,
+  "failed_stage": "/generate_mvs",
+  "elapsed_seconds": 1.524,
+  "artifact_receipt_seconds": null,
+  "error": "Hugging Face quota or rate limit reached. Try again when your allowance resets.",
+  "remote_completion": "unknown"
+}

@@ -1,0 +1,82 @@
+{
+  "race_id": "race-001",
+  "foreground_ratio": 0.85,
+  "runner_sha256": "d49ed6cd23e76f9d64cf276a4ed6c3c52e3b084077a00fb594173f709f70b5e8",
+  "started_at": "2026-12-24T09:58:59.784Z",
+  "input_sha256": "563f5da21b7914f80d3ba0413d27870159ca0d6ea5e9c2d5cfa1ad17a8f16797",
+  "provenance": "Public Middlebury DinoRing dinoR0001.png",
+  "authentication": "anonymous, no credentials loaded",
+  "settings": {
+    "trellis2": {
+      "image_to_3d": {
+        "seed": 42,
+        "resolution": "1024",
+        "ss_guidance_strength": 7.5,
+        "ss_guidance_rescale": 0.7,
+        "ss_sampling_steps": 12,
+        "ss_rescale_t": 5,
+        "shape_slat_guidance_strength": 7.5,
+        "shape_slat_guidance_rescale": 0.5,
+        "shape_slat_sampling_steps": 12,
+        "shape_slat_rescale_t": 3,
+        "tex_slat_guidance_strength": 1,
+        "tex_slat_guidance_rescale": 0,
+        "tex_slat_sampling_steps": 12,
+        "tex_slat_rescale_t": 3
+      },
+      "extract_glb": {
+        "decimation_target": 100000,
+        "texture_size": 1024
+      }
+    },
+    "hunyuan2": {
+      "caption": "",
+      "mv_image_front": null,
+      "mv_image_back": null,
+      "mv_image_left": null,
+      "mv_image_right": null,
+      "steps": 30,
+      "guidance_scale": 5,
+      "seed": 42,
+      "octree_resolution": 256,
+      "check_box_rembg": true,
+      "num_chunks": 8000,
+      "randomize_seed": false
+    },
+    "sf3d": {
+      "fr": 0.85
+    },
+    "instantmesh": {
+      "do_remove_background": true,
+      "sample_steps": 75,
+      "sample_seed": 42
+    }
+  },
+  "specs": [
+    {
+      "id": "trellis2",
+      "space": "microsoft/TRELLIS.2",
+      "host": "microsoft-trellis-2.hf.space"
+    },
+    {
+      "id": "hunyuan2",
+      "space": "tencent/Hunyuan3D-2",
+      "host": "tencent-hunyuan3d-2.hf.space"
+    },
+    {
+      "id": "sf3d",
+      "space": "stabilityai/stable-fast-3d",
+      "host": "stabilityai-stable-fast-3d.hf.space"
+    },
+    {
+      "id": "instantmesh",
+      "space": "TencentARC/InstantMesh",
+      "host": "tencentarc-instantmesh.hf.space"
+    }
+  ],
+  "sf3d_workflow": "prepare-remove-if-needed-generate-v2",
+  "provider_deadline_ms": 180000,
+  "artifact_fetch_deadline_ms": 30000,
+  "retries": 0,
+  "automatic_promotion": false
+}

@@ -164,6 +164,7 @@ This repo is public-portfolio ready after a final owner review, but the product 
 Known limitations:
 
 - Raw mesh quality depends on third-party 3D providers.
+- Reconstruction-quality comparisons can be rerun with `npm run benchmark:reconstruction`. See `docs/RECONSTRUCTION_QUALITY_BENCHMARK.md`.
 - Missing provider credentials should be treated as setup-required, not success.
 - USDZ/iOS Quick Look export requires a configured converter.
 - Scan reconstruction and CAD worker flows require separate worker deployments and credentials.
