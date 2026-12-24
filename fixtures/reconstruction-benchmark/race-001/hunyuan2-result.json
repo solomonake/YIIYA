@@ -1,0 +1,20 @@
+{
+  "candidate": "hunyuan2",
+  "artifact_success_reward": 0,
+  "visual_reward": null,
+  "cost_usd": null,
+  "automatic_promotion": false,
+  "events": [
+    {
+      "stage": "submit /generation_all",
+      "seconds": 0.188
+    }
+  ],
+  "status": "failed",
+  "attempted": true,
+  "failed_stage": "/generation_all",
+  "elapsed_seconds": 0.392,
+  "artifact_receipt_seconds": null,
+  "error": "Hugging Face quota or rate limit reached. Try again when your allowance resets.",
+  "remote_completion": "unknown"
+}

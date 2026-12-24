@@ -1,0 +1,28 @@
+{
+  "candidate": "sf3d",
+  "artifact_success_reward": 0,
+  "visual_reward": null,
+  "cost_usd": null,
+  "automatic_promotion": false,
+  "events": [
+    {
+      "stage": "submit /requires_bg_remove",
+      "seconds": 0.171
+    },
+    {
+      "stage": "complete /requires_bg_remove",
+      "seconds": 0.344
+    },
+    {
+      "stage": "submit /run_button",
+      "seconds": 0.344
+    }
+  ],
+  "status": "failed",
+  "attempted": true,
+  "failed_stage": "/run_button",
+  "elapsed_seconds": 0.541,
+  "artifact_receipt_seconds": null,
+  "error": "Hugging Face quota or rate limit reached. Try again when your allowance resets.",
+  "remote_completion": "unknown"
+}

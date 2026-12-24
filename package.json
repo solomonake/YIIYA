@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "evaluate:3d": "vite-node --config vitest.config.ts scripts/evaluate-3d.ts",
+    "benchmark:reconstruction": "vite-node --config vitest.config.ts scripts/benchmark-reconstruction.ts",
     "fixtures:3d": "vite-node --config vitest.config.ts scripts/create-quality-fixtures.ts",
     "check:production": "node scripts/check-production-readiness.mjs",
     "smoke:scan": "node scripts/scan-job-smoke.mjs",

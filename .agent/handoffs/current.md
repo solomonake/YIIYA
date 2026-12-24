@@ -1,3 +1,14 @@
+## Reconstruction-quality benchmark
+
+Branch `cursor/reconstruction-quality-benchmark-1ec2`. One command:
+`npm run benchmark:reconstruction`. Live anonymous race was attempted for
+TRELLIS.2, Hunyuan3D-2, SF3D, and InstantMesh; all four failed on Hugging Face
+quota and produced no GLBs. Saved reference GLBs were scored. Report:
+`docs/benchmarks/reconstruction-quality.md`. No merge, deploy, or paid calls.
+
+Local proof: typecheck exit 0; 569 tests / 73 files; lint exit 0 with existing
+warnings. Next exact action: open the PR and wait for CI.
+
 ## SOL-54 sign-in initialization recovery
 
 Base 79b7baf, branch codex/session-recovery. User authorized next production
