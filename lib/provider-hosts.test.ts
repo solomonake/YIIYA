@@ -1,8 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isAllowedProviderUrl, providerAuthHeaders } from "./provider-hosts";
 
 describe("isAllowedProviderUrl", () => {
+  beforeEach(() => vi.stubEnv("YIIYA_BLOB_HOST", "abc123.public.blob.vercel-storage.com"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("refuses hosts that anyone can register", () => {
+    expect(isAllowedProviderUrl("https://stranger-made-this.hf.space/x.glb")).toBe(false);
+    expect(isAllowedProviderUrl("https://other.public.blob.vercel-storage.com/x.glb")).toBe(false);
+    expect(isAllowedProviderUrl("https://some-app.fal.run/x.glb")).toBe(false);
+  });
+
+  it("refuses every blob store when ours is not known", () => {
+    vi.stubEnv("YIIYA_BLOB_HOST", "");
+    expect(isAllowedProviderUrl("https://abc123.public.blob.vercel-storage.com/x.glb")).toBe(false);
+    expect(isAllowedProviderUrl("https:///x.glb")).toBe(false);
+  });
+
   it("allows HuggingFace Space gradio file URLs", () => {
     expect(
       isAllowedProviderUrl(

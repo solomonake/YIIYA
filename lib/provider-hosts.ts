@@ -5,32 +5,33 @@
  * before the server will fetch them.
  */
 
-const ALLOWED_HOST_SUFFIXES = [
-  ".hf.space", // HuggingFace Space gradio temp files
-  ".fal.media", // fal.ai output CDN
-  ".fal.run",
-  ".tripo3d.ai", // Tripo API + CDN
-  ".tripo3d.com",
-  ".meshy.ai", // Meshy output CDN
-  ".pollinations.ai", // studio reference photos
-  ".public.blob.vercel-storage.com", // our own mirrored artifacts
-  ".blob.vercel-storage.com"
-];
+// Exact names only. Anyone can register a name under hf.space, fal.run or
+// blob.vercel-storage.com, so a suffix rule there lets strangers in.
+// This limits which servers we contact. It does not prove who made a file:
+// huggingface.co and the fal.media hosts also serve other people's files, so
+// every file is still checked after it is fetched.
 
-const ALLOWED_EXACT_HOSTS = new Set([
-  "image.pollinations.ai",
-  "huggingface.co"
-]);
-
-// Fetch permission is not permission to receive a user's private HF credential.
-// The studio uses these exact Space endpoints for generation and texture edits.
-const AUTHENTICATED_HF_HOSTS = new Set([
+// The Spaces the studio uses for generation and texture edits. Only these may
+// receive a user's private HF credential.
+const HF_SPACE_HOSTS = new Set([
   "tencent-hunyuan3d-2.hf.space",
   "trellis-community-trellis.hf.space",
   "microsoft-trellis-2.hf.space",
   "tencentarc-instantmesh.hf.space",
   "stabilityai-stable-fast-3d.hf.space",
   "horizonrobotics-embodiedgen-texture-gen.hf.space"
+]);
+
+const PROVIDER_HOSTS = new Set([
+  "huggingface.co",
+  "image.pollinations.ai", // studio reference photos
+  "fal.media", // fal.ai output CDN
+  "v2.fal.media",
+  "v3.fal.media",
+  "v3b.fal.media",
+  "tripo-data.tripo3d.ai", // Tripo output CDN
+  "tripo-data.rg1.data.tripo3d.com",
+  "assets.meshy.ai" // Meshy output CDN
 ]);
 
 export function isAllowedProviderUrl(raw: string): boolean {
@@ -42,14 +43,13 @@ export function isAllowedProviderUrl(raw: string): boolean {
   }
   if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) return false;
   const host = url.hostname.toLowerCase();
-  if (ALLOWED_EXACT_HOSTS.has(host)) return true;
-  return ALLOWED_HOST_SUFFIXES.some(
-    (suffix) => host.endsWith(suffix) && host.length > suffix.length
-  );
+  // Our own mirrored artifacts. next.config.mjs sets this from the store token.
+  const ownBlobHost = process.env.YIIYA_BLOB_HOST;
+  return HF_SPACE_HOSTS.has(host) || PROVIDER_HOSTS.has(host) || (Boolean(ownBlobHost) && host === ownBlobHost);
 }
 
 export function isAuthenticatedHfUrl(raw: string): boolean {
-  return isAllowedProviderUrl(raw) && AUTHENTICATED_HF_HOSTS.has(new URL(raw).hostname.toLowerCase());
+  return isAllowedProviderUrl(raw) && HF_SPACE_HOSTS.has(new URL(raw).hostname.toLowerCase());
 }
 
 /** Forward credentials only to the exact Spaces used by the studio. */

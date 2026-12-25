@@ -4,7 +4,7 @@
  * Free tier: https://upstash.com  (10k commands/day on free plan)
  * Docs:      https://upstash.com/docs/redis/sdks/ratelimit-ts/overview
  *
- * Three named limiters:
+ * Named limiters:
  *   - interpret  : 30 req / 5min per identity — burst/abuse guard on the
  *                  intent endpoint (covers edits, clarifies, and generations)
  *   - generate3d : the daily FREE-GENERATION quota per identity. This is the
@@ -13,6 +13,7 @@
  *                  10). This counts admitted requests, not provider attempts,
  *                  generated scene slots or dollars; it is not a cost cap.
  *   - publish    : 20 req / 1h   per identity (writes a public artifact)
+ *   - artifact   : 60 req / 5min per identity (model proxy and conversion)
  *
  * In-process fallback is restricted to development/tests. Production denies
  * requests when shared storage is absent, fails, or times out. Supabase is chosen
@@ -22,7 +23,7 @@ import { Redis } from "@upstash/redis";
 import { Ratelimit } from "@upstash/ratelimit";
 import { isSupabaseRestConfigured, supabaseRestFetch } from "@/lib/supabase-rest";
 
-export type LimiterName = "interpret" | "generate3d" | "publish";
+export type LimiterName = "interpret" | "generate3d" | "publish" | "artifact";
 
 type LimiterConfig = { tokens: number; window: `${number} ${"s" | "m" | "h"}` };
 
@@ -34,7 +35,8 @@ const FREE_GENERATIONS_PER_DAY = Math.max(
 const CONFIG: Record<LimiterName, LimiterConfig> = {
   interpret: { tokens: 30, window: "5 m" },
   generate3d: { tokens: FREE_GENERATIONS_PER_DAY, window: "24 h" },
-  publish: { tokens: 20, window: "1 h" }
+  publish: { tokens: 20, window: "1 h" },
+  artifact: { tokens: 60, window: "5 m" }
 };
 
 function hasUpstash(): boolean {

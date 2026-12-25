@@ -7,6 +7,7 @@ import { resolveArtifactUpstream } from "@/lib/scene/viewer-source";
 
 
 import { HF_ARTIFACT_HEADER } from "@/lib/hf-artifact-request";
+import { refuseArtifactRequest } from "@/lib/security/artifact-guard";
 import { normalizeHfToken } from "@/lib/huggingface-access";
 
 export const runtime = "nodejs";
@@ -51,6 +52,9 @@ export async function GET(request: NextRequest) {
   if (supplied !== null && !personalKey) {
     return NextResponse.json({ error: "Invalid Hugging Face credential" }, { status: 400 });
   }
+  const refusal = await refuseArtifactRequest(request);
+  if (refusal) return refusal;
+
   const headers = providerAuthHeaders(sourceUrl, personalKey);
   let glb: Buffer;
   let receipt: AcceptanceReceipt;
