@@ -1,8 +1,19 @@
 # YIIYA
 
-YIIYA is an AI 3D/CAD asset studio that turns voice prompts and reference photos into validated, shareable 3D assets with export handoffs for creative and technical workflows.
+Describe an object or add a photo, and get a 3D model you can turn around, share
+and export.
 
-**Live demo:** https://yiiya.vercel.app
+**[Open the site](https://yiiya.vercel.app)** · [How it works](https://yiiya.vercel.app/how-it-works) · [Accessibility](ACCESSIBILITY.md)
+
+![The YIIYA home page with a 3D model of a small dinosaur figure](docs/images/home.png)
+
+AI 3D services fail often, and a broken model can look like a good one. YIIYA
+opens and checks each file before it shows it. If a service fails or the file is
+bad, it tries the next service. If none works, or one takes too long, it stops and
+says so.
+
+This is a working prototype. The hard limits are listed under
+[Status and limits](#status-and-limits).
 
 ## What It Does
 
@@ -25,8 +36,6 @@ Most AI 3D demos stop at "prompt in, mesh out." YIIYA treats generation as a pro
 4. **Format honesty:** OBJ and STL exports are actual conversions, not renamed GLB downloads.
 5. **Public handoff:** a generated asset can become a link, an AR preview, or an export package.
 6. **Cost safety:** quota, rate limits, and budget checks run before paid generation work.
-
-That combination makes the project closer to an intent-to-asset compiler than a generic website builder.
 
 ## Core Workflows
 
@@ -93,18 +102,7 @@ Key areas:
 - Public share links and an AR-capable 3D viewer.
 - Daily generation quota, metering, and budget guardrails for expensive provider calls.
 - Production-readiness checks that make missing credentials visible instead of silently claiming success.
-- Agent operating docs, handoffs, and product strategy notes that keep the repo honest and maintainable.
-
-## Screenshots / GIFs
-
-Public media assets are not committed yet. Suggested placeholders before a full public launch:
-
-| Asset | Suggested path | What to capture |
-| --- | --- | --- |
-| Studio overview | `docs/screenshots/studio-overview.png` | Prompt bar, 3D canvas, asset tray, quota meter |
-| Photo-to-3D flow | `docs/screenshots/photo-to-3d.gif` | Reference upload -> generated GLB -> export links |
-| Public viewer | `docs/screenshots/public-viewer.png` | `/view` page with orbit controls and AR button |
-| Export proof | `docs/screenshots/export-pack.png` | GLB, OBJ, and STL download options |
+- Agent operating docs and handoffs.
 
 ## Local Setup
 
@@ -157,11 +155,11 @@ Local notes from this repo's agent playbook:
 - `next lint` and local `next build` can hang in some sandboxed shells; use CI/Vercel as the authoritative build gate when that happens.
 - Production provider tests can spend credits and should only be run intentionally.
 
-## Production Status and Known Limitations
+## Status and limits
 
-This repo is public-portfolio ready after a final owner review, but the product is still an active prototype, not a fully finished commercial CAD platform.
-
-Known limitations:
+On 2026-12-25 the live site's status check answered 503, because its database
+could not be reached. Pages open, but anything that needs saved data does not work
+until that is fixed.
 
 - Raw mesh quality depends on third-party 3D providers.
 - Reconstruction-quality comparisons can be rerun with `npm run benchmark:reconstruction`. See `docs/RECONSTRUCTION_QUALITY_BENCHMARK.md`.
@@ -171,13 +169,3 @@ Known limitations:
 - Current CAD readiness is a product direction and validation layer; this is not yet a full parametric CAD kernel.
 - Some older provider-hosted assets may expire unless mirrored to durable storage.
 - Live end-to-end generation can spend provider credits.
-
-## Repository Safety
-
-Before making this repo public:
-
-- Confirm `.env.local` is not tracked.
-- Keep `.env.example` placeholder-only.
-- Run a tracked-file secret scan.
-- Add real screenshots or leave the placeholder table above as honest TODOs.
-- Verify the live demo link still reflects the current product story.
