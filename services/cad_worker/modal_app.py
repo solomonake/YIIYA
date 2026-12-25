@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
 import os
 import tempfile
@@ -8,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import modal
+from fastapi import HTTPException, Request
 
 
 APP_NAME = "yiiya-cad-worker"
@@ -307,6 +310,20 @@ def generate(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def require_api_key(request: Request) -> None:
+    """Refuse the caller before any CAD work starts. No key set means no callers."""
+    secret = os.getenv("CAD_WORKER_API_KEY", "")
+    if not secret.strip():
+        raise HTTPException(status_code=503, detail="Worker authentication is not configured")
+    headers = request.headers.getlist("authorization")
+    supplied = headers[0] if len(headers) == 1 else ""
+    if not hmac.compare_digest(
+        hashlib.sha256(supplied.encode("utf-8")).digest(),
+        hashlib.sha256(f"Bearer {secret}".encode("utf-8")).digest(),
+    ):
+        raise HTTPException(status_code=401, detail="Unauthorized", headers={"WWW-Authenticate": "Bearer"})
+
+
 @app.function(
     image=image,
     cpu=4,
@@ -315,7 +332,8 @@ def generate(payload: dict[str, Any]) -> dict[str, Any]:
     secrets=[modal.Secret.from_name("yiiya-cad-worker")],
 )
 @modal.fastapi_endpoint(method="POST")
-def generate_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
+def generate_endpoint(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+    require_api_key(request)
     return generate(payload)
 
 

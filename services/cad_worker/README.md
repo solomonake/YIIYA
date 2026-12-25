@@ -18,7 +18,8 @@ scene preview and the CAD exports now come from the same bounded model path.
 
 ## Modal setup
 
-1. Create a Modal secret named `yiiya-cad-worker` if you want private env vars.
+1. Create a Modal secret named `yiiya-cad-worker` that sets `CAD_WORKER_API_KEY`.
+   Without it the worker refuses every request.
 2. Deploy the worker:
 
 ```bash
@@ -29,8 +30,10 @@ modal deploy services/cad_worker/modal_app.py
 
 ```bash
 CAD_WORKER_ENDPOINT=https://<your-cad-worker>.modal.run
-CAD_WORKER_API_KEY=optional_shared_secret
+CAD_WORKER_API_KEY=<the same key>
 ```
+
+Callers send `Authorization: Bearer <key>`.
 
 ## Scope
 
