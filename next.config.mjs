@@ -12,6 +12,10 @@ const enableInstrumentation =
   process.env.NODE_ENV === "production" ||
   process.env.YIIYA_ENABLE_INSTRUMENTATION === "1";
 
+// vercel_blob_rw_<store id>_<secret>. The store id is public: it is the first
+// part of every file address. The secret is not used here.
+const blobStoreId = (process.env.BLOB_READ_WRITE_TOKEN ?? "").match(/^vercel_blob_rw_([a-z0-9]+)_/i)?.[1];
+
 const securityHeaders = [
   { key: "X-DNS-Prefetch-Control", value: "on" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
@@ -53,6 +57,10 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Built into server and browser code, so /view can check it too.
+  env: {
+    YIIYA_BLOB_HOST: blobStoreId ? `${blobStoreId.toLowerCase()}.public.blob.vercel-storage.com` : ""
+  },
   poweredByHeader: false,
   productionBrowserSourceMaps: true,
   experimental: {

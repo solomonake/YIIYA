@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import {
   RETEXTURE_SPACE,
   buildRetexturePrompt,
@@ -9,17 +9,20 @@ import {
   retextureViaHuggingFace
 } from "./hf-retexture";
 
+beforeEach(() => vi.stubEnv("YIIYA_BLOB_HOST", "abc123.public.blob.vercel-storage.com"));
+afterEach(() => vi.unstubAllEnvs());
+
 const BLOB_GLB = "https://abc123.public.blob.vercel-storage.com/glb/lamp-1.glb";
 
 describe("resolveSourceMeshUrl — SSRF guard for the client-supplied mesh URL", () => {
   it("accepts our Blob mirror and HF Space file URLs", () => {
     expect(resolveSourceMeshUrl(BLOB_GLB)).toBe(BLOB_GLB);
-    const space = "https://user-space.hf.space/gradio_api/file=/tmp/gradio/x/mesh.glb";
+    const space = "https://microsoft-trellis-2.hf.space/gradio_api/file=/tmp/gradio/x/mesh.glb";
     expect(resolveSourceMeshUrl(space)).toBe(space);
   });
 
   it("unwraps our own proxy form to the allowlisted source", () => {
-    const inner = "https://user-space.hf.space/gradio_api/file=/tmp/a/model.glb";
+    const inner = "https://microsoft-trellis-2.hf.space/gradio_api/file=/tmp/a/model.glb";
     expect(resolveSourceMeshUrl(`/api/3d/proxy?src=${encodeURIComponent(inner)}`)).toBe(inner);
   });
 
