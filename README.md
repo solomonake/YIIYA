@@ -157,9 +157,10 @@ Local notes from this repo's agent playbook:
 
 ## Status and limits
 
-On 2026-12-25 the live site's status check answered 503, because its database
-could not be reached. Pages open, but anything that needs saved data does not work
-until that is fixed.
+On 2026-12-25 the live site's status check answered 503. That check looks at
+settings, so it means at least one required setting is missing or rejected. The
+address of the site's database also no longer exists. Pages open, but anything
+that needs saved data does not work until both are fixed.
 
 - Raw mesh quality depends on third-party 3D providers.
 - Reconstruction-quality comparisons can be rerun with `npm run benchmark:reconstruction`. See `docs/RECONSTRUCTION_QUALITY_BENCHMARK.md`.
