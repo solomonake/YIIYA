@@ -581,26 +581,14 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Upload raw image bytes to Vercel Blob and return a public https URL. Tripo and
- * Meshy accept an image *URL* only (not inline base64), so a user-uploaded photo
- * must be hosted first. Returns null when Blob isn't configured.
+ * Host a user's photo and return a public https URL. Tripo and Meshy accept an
+ * image *URL* only (not inline base64). Returns null when the file is not an
+ * image we accept, or Blob isn't configured.
  */
-async function uploadImageToBlob(base64: string, mime: string): Promise<string | null> {
-  try {
-    const { isVercelBlobConfigured } = await import("@/lib/vercel-blob");
-    if (!isVercelBlobConfigured()) return null;
-    const { put } = await import("@vercel/blob");
-    const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
-    const name = `ref/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const blob = await put(name, Buffer.from(base64, "base64"), {
-      access: "public",
-      contentType: mime,
-      addRandomSuffix: false
-    });
-    return blob.url;
-  } catch {
-    return null;
-  }
+async function hostReferenceImage(base64: string): Promise<string | null> {
+  const { readImage, uploadImageToBlob } = await import("@/lib/vercel-blob");
+  const image = readImage(base64);
+  return image && uploadImageToBlob(image, "ref");
 }
 
 export type GeneratorAttempt = {
@@ -1129,7 +1117,7 @@ async function generateViaFalRodin(refUrl: string, brief: ThreeDBrief): Promise<
 }
 
 // Tripo image→3D. Free tier ~200 credits/month; async create-then-poll. Needs a
-// public image URL (use uploadImageToBlob for user uploads). Contract mirrors
+// public image URL (use hostReferenceImage for user uploads). Contract mirrors
 // services/scene/providers/tripo.ts.
 async function generateViaTripo(publicUrl: string): Promise<{ url: string | null; error: string | null }> {
   try {
@@ -1306,7 +1294,7 @@ async function runSpatialGenerator(
   const publicUrl = async (): Promise<string | null> => {
     if (publicUrlResolved !== undefined) return publicUrlResolved;
     if (inputRef.startsWith("http")) publicUrlResolved = inputRef;
-    else if (userImageBase64) publicUrlResolved = await uploadImageToBlob(userImageBase64, userImageMime ?? "image/jpeg");
+    else if (userImageBase64) publicUrlResolved = await hostReferenceImage(userImageBase64);
     else publicUrlResolved = null;
     return publicUrlResolved;
   };
