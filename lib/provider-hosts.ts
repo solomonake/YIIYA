@@ -7,6 +7,9 @@
 
 // Exact names only. Anyone can register a name under hf.space, fal.run or
 // blob.vercel-storage.com, so a suffix rule there lets strangers in.
+// This limits which servers we contact. It does not prove who made a file:
+// huggingface.co and the fal.media hosts also serve other people's files, so
+// every file is still checked after it is fetched.
 
 // The Spaces the studio uses for generation and texture edits. Only these may
 // receive a user's private HF credential.
