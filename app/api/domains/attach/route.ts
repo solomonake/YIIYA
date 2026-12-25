@@ -19,34 +19,39 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { userScopedClient } from "@/lib/supabase-server";
+import { getVerifiedUser } from "@/lib/auth/verify-request";
+import { normalizeHostname } from "@/lib/hostname";
+import { serviceClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DOMAIN_RE = /^(?!-)[a-z0-9-]{1,63}(?<!-)(\.[a-z0-9-]{1,63})+$/i;
-
 const Body = z.object({
   slug: z.string().min(1).max(120),
-  domain: z.string().regex(DOMAIN_RE, "invalid domain")
+  domain: z.string().transform((raw, ctx) => {
+    const host = normalizeHostname(raw);
+    if (host) return host;
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid domain" });
+    return z.NEVER;
+  })
 });
 
-function token(req: NextRequest): string | null {
-  const auth = req.headers.get("authorization");
-  if (auth?.toLowerCase().startsWith("bearer ")) return auth.slice(7).trim();
-  return null;
-}
-
 export async function POST(req: NextRequest) {
+  // Off by default. Before turning it on: limit how many domains a person can
+  // add, let them remove one (also when the project is deleted), check they
+  // control the domain before it blocks anyone else, and serve the project there.
+  if (process.env.YIIYA_DOMAIN_ATTACH !== "on") {
+    return NextResponse.json({ error: "not_available" }, { status: 404 });
+  }
   const vercelToken = process.env.VERCEL_TOKEN;
   const projectId = process.env.VERCEL_PROJECT_ID;
   const teamId = process.env.VERCEL_TEAM_ID;
   if (!vercelToken || !projectId) {
     return NextResponse.json({ error: "vercel_unconfigured" }, { status: 503 });
   }
-  const t = token(req);
-  if (!t) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const supabase = userScopedClient(t);
+  const user = await getVerifiedUser(req);
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const supabase = serviceClient();
   if (!supabase) return NextResponse.json({ error: "supabase_unconfigured" }, { status: 503 });
 
   let body: z.infer<typeof Body>;
@@ -58,14 +63,27 @@ export async function POST(req: NextRequest) {
 
   // Confirm the requester owns this slug.
   const { data: project } = await supabase
-    .from("projects")
-    .select("id, owner_id, slug")
+    .from("published_projects")
+    .select("user_id")
     .eq("slug", body.slug)
     .maybeSingle();
   if (!project) return NextResponse.json({ error: "project_not_found" }, { status: 404 });
-  const { data: user } = await supabase.auth.getUser();
-  if (!user.user || (project as { owner_id: string | null }).owner_id !== user.user.id) {
+  if (project.user_id !== user.userId) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+
+  // Record the owner before asking Vercel, and undo it if Vercel refuses. The
+  // other order could leave a live domain that nobody owns.
+  const { error: claimError } = await supabase
+    .from("project_domains")
+    .insert({ domain: body.domain, slug: body.slug, user_id: user.userId });
+  if (claimError) {
+    const taken = claimError.code === "23505";
+    if (!taken) console.error("[domains/attach] could not record the domain", claimError);
+    return NextResponse.json(
+      { error: taken ? "domain_already_attached" : "domain_not_recorded" },
+      { status: taken ? 409 : 503 }
+    );
   }
 
   // Call Vercel: add domain to project.
@@ -85,12 +103,13 @@ export async function POST(req: NextRequest) {
       // that you configure in vercel.json — we don't add per-domain rewrites here.
       gitBranch: null
     })
-  });
-  const payload = await vercelRes.json().catch(() => ({}));
-  if (!vercelRes.ok) {
+  }).catch(() => null);
+  const payload = await vercelRes?.json().catch(() => ({}));
+  if (!vercelRes?.ok) {
+    await supabase.from("project_domains").delete().eq("domain", body.domain);
     return NextResponse.json(
       { error: "vercel_error", message: payload?.error?.message ?? "unknown", code: payload?.error?.code },
-      { status: vercelRes.status }
+      { status: vercelRes?.status ?? 502 }
     );
   }
   return NextResponse.json({
