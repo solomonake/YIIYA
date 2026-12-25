@@ -30,6 +30,7 @@ beforeEach(() => {
   vi.stubEnv("VERCEL_TOKEN", "vercel-token");
   vi.stubEnv("VERCEL_PROJECT_ID", "prj_1");
   vi.stubEnv("VERCEL_TEAM_ID", "");
+  vi.stubEnv("YIIYA_DOMAIN_ATTACH", "on");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", DB);
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
@@ -95,6 +96,12 @@ describe("POST /api/domains/attach", () => {
         body: JSON.stringify({ slug: "abcd1234", domain: "Shop.example.com" })
       })
     );
+
+  it("is off unless someone turns it on", async () => {
+    vi.stubEnv("YIIYA_DOMAIN_ATTACH", "");
+    expect((await post()).status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
   it("records who owns the domain, so the status route can check it", async () => {
     serve({ published_projects: [{ user_id: "owner-a" }] }, () => json({ verified: false }));

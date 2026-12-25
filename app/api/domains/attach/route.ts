@@ -37,6 +37,12 @@ const Body = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  // Off by default. Before turning it on: limit how many domains a person can
+  // add, let them remove one (also when the project is deleted), check they
+  // control the domain before it blocks anyone else, and serve the project there.
+  if (process.env.YIIYA_DOMAIN_ATTACH !== "on") {
+    return NextResponse.json({ error: "not_available" }, { status: 404 });
+  }
   const vercelToken = process.env.VERCEL_TOKEN;
   const projectId = process.env.VERCEL_PROJECT_ID;
   const teamId = process.env.VERCEL_TEAM_ID;
