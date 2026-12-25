@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import {
@@ -6,7 +6,9 @@ import {
   getSession,
   submitSessionViews
 } from "@/lib/capture-session";
-import { uploadImageToBlob } from "@/lib/vercel-blob";
+import { resolveGenerationIdentity } from "@/lib/security/generation-identity";
+import { checkLimit, rateLimitHeaders } from "@/lib/security/rate-limit";
+import { readImage, uploadImageToBlob, type CheckedImage } from "@/lib/vercel-blob";
 
 export const maxDuration = 30;
 
@@ -51,7 +53,7 @@ const SubmitSchema = z.union([
  * sees `ready` and auto-generates.
  */
 export async function POST(
-  request: Request,
+  request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   const session = await getSession(params.id);
@@ -74,13 +76,30 @@ export async function POST(
   if ("views" in parsed.data) {
     views = parsed.data.views;
   } else {
-    const uploaded = await Promise.all(
-      parsed.data.images.map((img) =>
-        uploadImageToBlob(img.base64, img.mediaType ?? "image/png", "capture")
-      )
-    );
+    // The same limit as publishing: both put a public file in our storage.
+    const { identityKey } = await resolveGenerationIdentity(request);
+    const limit = await checkLimit("publish", identityKey);
+    if (limit.unavailable) {
+      return NextResponse.json({ error: "Uploads are temporarily unavailable." }, { status: 503 });
+    }
+    if (!limit.success) {
+      return NextResponse.json(
+        { error: "Too many uploads. Try again later." },
+        { status: 429, headers: rateLimitHeaders(limit) }
+      );
+    }
+
+    // Check every image before storing any.
+    const images = parsed.data.images.map((img) => readImage(img.base64));
+    if (!images.every((image): image is CheckedImage => image !== null)) {
+      return NextResponse.json(
+        { error: "Each photo must be a PNG, JPEG or WebP of up to 4 MB." },
+        { status: 415 }
+      );
+    }
+    const uploaded = await Promise.all(images.map((image) => uploadImageToBlob(image, "capture")));
     views = uploaded.filter((u): u is string => typeof u === "string");
-    if (views.length !== parsed.data.images.length) {
+    if (views.length !== images.length) {
       // Blob unconfigured or an upload failed — do not half-commit a session.
       return NextResponse.json(
         { error: "Failed to host capture frames. Is Blob storage configured?" },

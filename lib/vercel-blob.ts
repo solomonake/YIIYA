@@ -12,29 +12,42 @@ export function isVercelBlobConfigured() {
   );
 }
 
+/** Vercel refuses request bodies over 4.5 MB, so real uploads stay below this. */
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+
+export type CheckedImage = { bytes: Buffer; mime: string; ext: string };
+
 /**
- * Upload raw image bytes to Vercel Blob and return a durable public https URL.
- * Accepts either raw base64 or a `data:<mime>;base64,...` data URL. Returns null
- * when Blob isn't configured or the upload fails, so callers can degrade rather
- * than throw. Used by the phone-companion capture route to host orbit views —
- * the KV then stores only these URLs, never the bytes.
+ * Decode raw base64 or a `data:` URL, and say what the bytes are. Returns null
+ * for anything but a PNG, JPEG or WebP of up to 4 MB. The caller's own word for
+ * the type is never used: an SVG or HTML file stored as one can run scripts.
  */
-export async function uploadImageToBlob(
-  base64: string,
-  mime = "image/png",
-  prefix = "capture"
-): Promise<string | null> {
+export function readImage(base64: string): CheckedImage | null {
+  const payload = base64.startsWith("data:") ? base64.slice(base64.indexOf(",") + 1) : base64;
+  if (payload.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4) return null;
+  const bytes = Buffer.from(payload, "base64");
+  if (bytes.length > MAX_IMAGE_BYTES) return null;
+
+  const head = bytes.toString("latin1", 0, 12);
+  if (head.startsWith("\x89PNG\r\n\x1a\n")) return { bytes, mime: "image/png", ext: "png" };
+  if (head.startsWith("\xff\xd8\xff")) return { bytes, mime: "image/jpeg", ext: "jpg" };
+  if (/^RIFF[^]{4}WEBP/.test(head)) return { bytes, mime: "image/webp", ext: "webp" };
+  return null;
+}
+
+/**
+ * Store a checked image on Vercel Blob and return its public https URL. Returns
+ * null when Blob isn't configured or the upload fails, so callers can degrade
+ * rather than throw.
+ */
+export async function uploadImageToBlob(image: CheckedImage, prefix: string): Promise<string | null> {
   if (!isVercelBlobConfigured()) return null;
   try {
-    const payload = base64.startsWith("data:")
-      ? base64.slice(base64.indexOf(",") + 1)
-      : base64;
-    const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
-    const name = `${prefix}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const name = `${prefix}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${image.ext}`;
     const { put } = await import("@vercel/blob");
-    const blob = await put(name, Buffer.from(payload, "base64"), {
+    const blob = await put(name, image.bytes, {
       access: "public",
-      contentType: mime,
+      contentType: image.mime,
       addRandomSuffix: false
     });
     return blob.url;

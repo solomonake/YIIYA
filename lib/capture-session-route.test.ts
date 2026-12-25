@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { POST as createSessionRoute } from "@/app/api/capture-session/route";
@@ -14,8 +15,8 @@ function resetStore() {
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
 }
 
-function jsonRequest(url: string, body?: unknown): Request {
-  return new Request(url, {
+function jsonRequest(url: string, body?: unknown): NextRequest {
+  return new NextRequest(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body)
