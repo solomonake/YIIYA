@@ -7,16 +7,12 @@
   position: relative;
   height: 460px;
   overflow: hidden;
-  background: radial-gradient(
-    ellipse at 50% 65%,
-    #28222e 0%,
-    #101012 48%,
-    transparent 73%
-  );
+  border-radius: 28px;
+  transition: background-color 420ms ease;
 }
 .canvas {
   position: absolute;
-  inset: 0 0 42px;
+  inset: 0 0 52px;
   touch-action: pan-y;
   cursor: grab;
 }
@@ -28,12 +24,13 @@
 }
 .controls {
   position: absolute;
-  bottom: 0;
-  left: 12px;
-  right: 12px;
+  bottom: 14px;
+  left: 16px;
+  right: 16px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 8px;
   color: #aaa4b2;
   font-size: 12px;
 }
@@ -53,6 +50,11 @@
 .controls button:hover,
 .navigation button:hover {
   background: #302737;
+}
+.controls button[aria-pressed="true"] {
+  color: #17141b;
+  background: #fff;
+  border-color: #fff;
 }
 .controls button:disabled {
   opacity: 0.45;
@@ -138,7 +140,7 @@
 .caption {
   color: #aaa4b2;
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
   margin: 18px 12px 0;
 }
 .fallback {
@@ -168,5 +170,10 @@
   .character {
     padding-inline: 8px;
     font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage {
+    transition: none;
   }
 }
