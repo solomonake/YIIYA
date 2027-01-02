@@ -32,6 +32,14 @@ describe("download delivery through the actual conversion route", () => {
     expect(response.status).toBe(502);
     expect(response.headers.get("content-disposition")).toBeNull();
   });
+  it("adds a standing result to the report, and does not guess for an open surface", async () => {
+    fetcher.mockResolvedValue(new Response(new Uint8Array(artifact)));
+    expect(await (await GET(request(source, "report"))).json()).toMatchObject({ status: "accepted", standing: { status: "not_measured", reason: "open surface" } });
+  });
+  it.each(["0", "abc", "99999"])("rejects a print height of %s before any download", async height => {
+    expect((await GET(request(source, `stl&height_mm=${height}`))).status).toBe(400);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it("does not download a truncated generated mesh as a successful GLB", async () => {
     fetcher.mockResolvedValue(new Response(new Uint8Array(artifact.subarray(0, artifact.length - 1))));
     expect((await GET(request())).status).toBe(502);

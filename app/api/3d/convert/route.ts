@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { providerAuthHeaders } from "@/lib/provider-hosts";
 import { glbToObj, glbToStl } from "@/lib/scene/mesh-export";
+import { measureStanding, soupFromStl } from "@/lib/scene/stability";
 import { acceptGlbResponse, type AcceptanceReceipt } from "@/lib/scene/asset-acceptance";
 import { resolveArtifactUpstream } from "@/lib/scene/viewer-source";
 
@@ -19,7 +20,7 @@ const MAX_BYTES = 100 * 1024 * 1024;
  * Real format conversion for generated assets.
  *
  *   ?from=<glb url>&to=obj  → Wavefront OBJ (opens in Blender/Maya/etc.)
- *   ?from=<glb url>&to=stl  → binary STL (opens in slicers/CAD)
+ *   ?from=<glb url>&to=stl  → binary STL in millimetres, Z up (&height_mm=100 sets the height)
  *   ?from=<glb url>&to=glb  → passthrough download
  *   ?from=<glb url>&to=usdz → 501 unless USDZ_CONVERTER_URL is configured
  *
@@ -35,6 +36,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Missing ?from= parameter" }, { status: 400 });
   }
 
+  const askedHeight = request.nextUrl.searchParams.get("height_mm");
+  const heightMm = askedHeight === null ? undefined : Number(askedHeight);
+  if (heightMm !== undefined && !(heightMm >= 5 && heightMm <= 2_000)) {
+    return NextResponse.json({ error: "height_mm must be between 5 and 2000" }, { status: 400 });
+  }
   if (!["glb", "gltf", "obj", "stl", "usd", "usdz", "report"].includes(to)) {
     return NextResponse.json({ error: `Unsupported format: ${to}` }, { status: 400 });
   }
@@ -81,7 +87,11 @@ export async function GET(request: NextRequest) {
 
   const cache = headers.Authorization ? "private, no-store" : "public, max-age=3600";
   try {
-    if (to === "report") return NextResponse.json(receipt, { headers: { "Cache-Control": "private, no-store" } });
+    if (to === "report") return NextResponse.json({
+      ...receipt,
+      // Assumes an evenly filled solid. Not a strength, wall thickness or print test.
+      standing: measureStanding(soupFromStl((await glbToStl(new Uint8Array(glb))).stl))
+    }, { headers: { "Cache-Control": "private, no-store" } });
     if (to === "obj") {
       const { obj, triangles } = await glbToObj(new Uint8Array(glb));
       return fileResponse(Buffer.from(obj, "utf-8"), "model.obj", "model/obj", cache, {
@@ -90,7 +100,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (to === "stl") {
-      const { stl, triangles } = await glbToStl(new Uint8Array(glb));
+      const { stl, triangles } = await glbToStl(new Uint8Array(glb), { heightMm });
       return fileResponse(stl, "model.stl", "model/stl", cache, {
         "X-Yiiya-Triangles": String(triangles)
       });
