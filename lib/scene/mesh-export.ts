@@ -9,7 +9,7 @@
  * These are actual format conversions — the old /api/3d/convert returned GLB
  * bytes with a renamed extension, which no DCC tool or slicer would open.
  */
-import { NodeIO, type Document, type Mesh, type Node, type Primitive } from "@gltf-transform/core";
+import { NodeIO, type Document, type Mesh, type Node, type Primitive, type Skin } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { siteUrl } from "@/lib/seo/site";
 
@@ -101,6 +101,23 @@ function transformNormal(nm: number[], n: [number, number, number]): [number, nu
   return [out[0] / len, out[1] / len, out[2] / len];
 }
 
+/** a * b, column-major. */
+function multiply(a: Mat4, b: Mat4): Mat4 {
+  const out = new Array<number>(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) out[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+  return out;
+}
+
+/** glTF places a skinned mesh by its joints and ignores its own node. Compressed files
+ * also hide the size of the model in here, so skipping this squashes the export. */
+function jointMatrices(skin: Skin): Mat4[] {
+  const inverse = skin.getInverseBindMatrices();
+  return skin.listJoints().map((joint, i) => {
+    const world = joint.getWorldMatrix() as unknown as Mat4;
+    return inverse ? multiply(world, inverse.getElement(i, new Array<number>(16).fill(0))) : world;
+  });
+}
+
 // ─── Shared traversal ─────────────────────────────────────────────────────────
 
 const TRIANGLES = 4;
@@ -112,13 +129,14 @@ function walkTriangles(doc: Document, sink: TriangleSink): number {
   const visit = (node: Node) => {
     const mesh = node.getMesh();
     if (mesh) {
-      vertexBase = emitMesh(mesh, node.getWorldMatrix() as unknown as Mat4, sink, vertexBase, node.getName());
+      const skin = node.getSkin();
+      vertexBase = emitMesh(mesh, node.getWorldMatrix() as unknown as Mat4, sink, vertexBase, node.getName(), skin ? jointMatrices(skin) : null);
     }
     for (const child of node.listChildren()) visit(child);
   };
 
-  const emitMesh = (mesh: Mesh, world: Mat4, s: TriangleSink, base: number, nodeName: string): number => {
-    const nm = normalMatrix(world);
+  const emitMesh = (mesh: Mesh, world: Mat4, s: TriangleSink, base: number, nodeName: string, joints: Mat4[] | null): number => {
+    const meshNormals = normalMatrix(world);
     for (const prim of mesh.listPrimitives()) {
       const mode = prim.getMode();
       if (mode !== TRIANGLES && mode !== undefined && mode !== null) continue;
@@ -131,10 +149,25 @@ function walkTriangles(doc: Document, sink: TriangleSink): number {
 
       s.begin(nodeName || mesh.getName() || "mesh");
 
+      const jointIds = joints && prim.getAttribute("JOINTS_0");
+      const weights = joints && prim.getAttribute("WEIGHTS_0");
+      const ids = [0, 0, 0, 0], share = [0, 0, 0, 0];
       const p: [number, number, number] = [0, 0, 0];
       for (let i = 0; i < count; i++) {
         pos.getElement(i, p);
-        const wp = transformPoint(world, p);
+        let place = world, nm = meshNormals;
+        if (joints && jointIds && weights) {
+          jointIds.getElement(i, ids);
+          weights.getElement(i, share);
+          const total = share[0] + share[1] + share[2] + share[3] || 1;
+          place = new Array<number>(16).fill(0);
+          for (let k = 0; k < 4; k++) {
+            const joint = share[k] ? joints[ids[k]] : undefined;
+            if (joint) for (let e = 0; e < 16; e++) place[e] += joint[e] * share[k] / total;
+          }
+          nm = nrm ? normalMatrix(place) : null;
+        }
+        const wp = transformPoint(place, p);
         let wn: [number, number, number] | null = null;
         if (nrm && nm) {
           const n: [number, number, number] = [0, 0, 0];
@@ -213,7 +246,9 @@ export async function glbToObj(glb: Uint8Array): Promise<{ obj: string; triangle
 
 // ─── Binary STL ───────────────────────────────────────────────────────────────
 
-export async function glbToStl(glb: Uint8Array): Promise<{ stl: Buffer; triangles: number }> {
+/** STL carries no units and no up direction. Slicers read millimetres with Z up, so write
+ * that, resting on the bed. Without a height the model keeps its real size. */
+export async function glbToStl(glb: Uint8Array, { heightMm }: { heightMm?: number } = {}): Promise<{ stl: Buffer; triangles: number }> {
   const doc = await readGlb(glb);
   const vertices: Array<[number, number, number]> = [];
   const tris: Array<[number, number, number]> = [];
@@ -231,6 +266,11 @@ export async function glbToStl(glb: Uint8Array): Promise<{ stl: Buffer; triangle
   });
 
   if (triangles === 0) throw new Error("GLB contains no triangle geometry");
+
+  let low = Infinity, high = -Infinity;
+  for (const [, y] of vertices) { if (y < low) low = y; if (y > high) high = y; }
+  const scale = heightMm && high > low ? heightMm / (high - low) : 1000;
+  for (const v of vertices) [v[0], v[1], v[2]] = [v[0] * scale, -v[2] * scale, (v[1] - low) * scale];
 
   const buf = Buffer.alloc(84 + tris.length * 50);
   buf.write("YIIYA binary STL export", 0, "ascii");

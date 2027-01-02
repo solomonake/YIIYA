@@ -44,6 +44,7 @@ export function hfFailureMessage(error: unknown): string {
       if (typeof value === "string") { message = value; break; }
     }
   }
+  if (message === "The Space did not answer") return "The Hugging Face Space did not answer. Nothing was submitted to it.";
   if (/quota|rate.?limit|too many requests/i.test(message)) return "Hugging Face quota or rate limit reached. Try again when your allowance resets.";
   if (/unauthori[sz]ed|forbidden|invalid.{0,20}token|authentication|401|403/i.test(message)) return "Hugging Face access was rejected. Check your token and model permissions.";
   if (/timed?\s*out|timeout|aborted|cancelled/i.test(message)) return "Hugging Face request stopped or timed out. Remote completion may be unknown.";

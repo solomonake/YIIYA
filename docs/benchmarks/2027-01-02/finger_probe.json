@@ -1,0 +1,90 @@
+{
+ "summary": {
+  "clean_right": "9/10",
+  "fused_4pct": "0/9 caught",
+  "fused_8pct": "4/9 caught",
+  "fused_13pct": "6/9 caught"
+ },
+ "rows": [
+  {
+   "hand": "human",
+   "want": 5,
+   "clean": 5,
+   "fused_4pct": 5,
+   "fused_8pct": 3,
+   "fused_13pct": 2
+  },
+  {
+   "hand": "hero",
+   "want": 5,
+   "clean": 5,
+   "fused_4pct": 5,
+   "fused_8pct": 2,
+   "fused_13pct": 2
+  },
+  {
+   "hand": "dino",
+   "want": 4,
+   "clean": 4,
+   "fused_4pct": 4,
+   "fused_8pct": 4,
+   "fused_13pct": 3
+  },
+  {
+   "hand": "dragon",
+   "want": 5,
+   "clean": 5,
+   "fused_4pct": 5,
+   "fused_8pct": 5,
+   "fused_13pct": 4
+  },
+  {
+   "hand": "cat",
+   "want": 5,
+   "clean": 1,
+   "fused_4pct": 1,
+   "fused_8pct": 1,
+   "fused_13pct": 1
+  },
+  {
+   "hand": "frog",
+   "want": 5,
+   "clean": 5,
+   "fused_4pct": 5,
+   "fused_8pct": 5,
+   "fused_13pct": 5
+  },
+  {
+   "hand": "robot",
+   "want": 5,
+   "clean": 5,
+   "fused_4pct": 5,
+   "fused_8pct": 2,
+   "fused_13pct": 2
+  },
+  {
+   "hand": "tree",
+   "want": 4,
+   "clean": 4,
+   "fused_4pct": 4,
+   "fused_8pct": 4,
+   "fused_13pct": 4
+  },
+  {
+   "hand": "gorilla",
+   "want": 5,
+   "clean": 5,
+   "fused_4pct": 5,
+   "fused_8pct": 2,
+   "fused_13pct": 2
+  },
+  {
+   "hand": "alien",
+   "want": 4,
+   "clean": 4,
+   "fused_4pct": 4,
+   "fused_8pct": 4,
+   "fused_13pct": 4
+  }
+ ]
+}

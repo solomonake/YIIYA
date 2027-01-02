@@ -1,0 +1,66 @@
+{
+  "started_at": "2027-01-02T11:07:26.672Z",
+  "object": "a friendly fox mascot standing",
+  "style": "cartoon",
+  "prompt": "single isolated a friendly fox mascot standing, cartoon, smooth, centered three-quarter view, pure white background, no shadow, clean 3D character render, simple readable shapes, soft neutral lighting, sharp focus, no text, no watermark",
+  "authentication": "anonymous",
+  "retries": 0,
+  "samples": 1,
+  "picture": {
+    "ok": true,
+    "seconds": 3.09
+  },
+  "attempts": [
+    {
+      "id": "trellis2",
+      "ok": false,
+      "seconds": 0.74,
+      "since_prompt": 4.18,
+      "steps": [
+        {
+          "step": "connect",
+          "seconds": 0.45
+        },
+        {
+          "step": "/start_session",
+          "seconds": 0.14
+        }
+      ],
+      "error": "Hugging Face generation failed. The provider may be unavailable or the input unsupported."
+    },
+    {
+      "id": "hunyuan2",
+      "ok": false,
+      "seconds": 12,
+      "since_prompt": 16.18,
+      "steps": [],
+      "error": "The Hugging Face Space did not answer. Nothing was submitted to it."
+    },
+    {
+      "id": "stable-fast-3d",
+      "ok": false,
+      "seconds": 0.52,
+      "since_prompt": 16.7,
+      "steps": [
+        {
+          "step": "connect",
+          "seconds": 0.35
+        }
+      ],
+      "error": "Hugging Face generation failed. The provider may be unavailable or the input unsupported."
+    },
+    {
+      "id": "instantmesh",
+      "ok": false,
+      "seconds": 0.52,
+      "since_prompt": 17.22,
+      "steps": [
+        {
+          "step": "connect",
+          "seconds": 0.37
+        }
+      ],
+      "error": "Hugging Face generation failed. The provider may be unavailable or the input unsupported."
+    }
+  ]
+}

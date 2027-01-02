@@ -1,0 +1,26 @@
+{
+ "tobi": {
+  "tips_at_deg": 15.5,
+  "base": null
+ },
+ "sprout": {
+  "tips_at_deg": 4.2,
+  "base": {
+   "radius_mm": 21.0,
+   "tips_at_deg": 25.8,
+   "extra_g": 5.2
+  }
+ },
+ "nova": {
+  "tips_at_deg": 3.7,
+  "base": {
+   "radius_mm": 23.0,
+   "tips_at_deg": 22.2,
+   "extra_g": 6.2
+  }
+ },
+ "dino": {
+  "tips_at_deg": 27.8,
+  "base": null
+ }
+}

@@ -1,0 +1,34 @@
+{
+ "tobi": {
+  "still": 0.1,
+  "lean_3deg": 12,
+  "lean_6deg": 12,
+  "lean_10deg": 11,
+  "lean_15deg": 12,
+  "drop_20mm_upright": 0.1
+ },
+ "sprout": {
+  "still": 0.6,
+  "lean_3deg": 1,
+  "lean_6deg": 0,
+  "lean_10deg": 0,
+  "lean_15deg": 0,
+  "drop_20mm_upright": 78.6
+ },
+ "nova": {
+  "still": 0.1,
+  "lean_3deg": 5,
+  "lean_6deg": 0,
+  "lean_10deg": 0,
+  "lean_15deg": 0,
+  "drop_20mm_upright": 0.1
+ },
+ "dino": {
+  "still": 0.1,
+  "lean_3deg": 12,
+  "lean_6deg": 12,
+  "lean_10deg": 12,
+  "lean_15deg": 12,
+  "drop_20mm_upright": 0.1
+ }
+}

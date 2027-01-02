@@ -4,10 +4,13 @@
  */
 import { Client } from "@gradio/client";
 import { generateStableFast3d } from "@/lib/providers/stable-fast-3d";
-import { predictGradio, withProviderDeadline, ProviderDeadlineError } from "@/lib/provider-deadline";
+import { connectWithin, predictGradio, withProviderDeadline, ProviderDeadlineError } from "@/lib/provider-deadline";
+import { generateTrellis2 } from "@/lib/providers/trellis-2";
+import { pictureQueue } from "@/lib/reference-picture";
 import { resolveHfToken, hfFailureMessage } from "@/lib/huggingface-access";
 import { generationMode, providerOrder } from "@/lib/generation-policy";
 import { mirrorGlbToBlob } from "@/lib/vercel-blob";
+import { ProviderCircuit, attemptTimingLog, studioPhotoPrompt } from "@/lib/generation-attempts";
 import { classifyPromptSubject, objectGenerationPrompt } from "@/lib/scene/prompt-intent";
 import { isAllowedProviderUrl, providerAuthHeaders } from "@/lib/provider-hosts";
 import { buildExportUrls } from "@/lib/scene/export-urls";
@@ -450,29 +453,14 @@ async function runPhotoAnalyst(image: ReferenceImageInput): Promise<{
 
 function pollinationsUrl(prompt: string, w = 768, h = 768): string {
   const seed = Math.floor(Math.random() * 99999);
-  // `enhance=true` runs a slow server-side LLM prompt-rewrite (5–15s) and was a
-  // major source of pre-generation latency. Dropped. `model=turbo` is the fast
-  // path; the prompt we send is already studio-specific so we don't need rewrite.
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&nologo=true&model=turbo&seed=${seed}`;
-}
-
-// Fire a request at an image URL without awaiting it, so it is generated/cached
-// by the time a 3D provider fetches it. Never throws.
-function prewarmImage(url: string): void {
-  void fetch(url, { method: "GET", signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
+  // No `enhance` (a slow prompt rewrite) and no `model`: the service picks its own.
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${w}&height=${h}&nologo=true&seed=${seed}`;
 }
 
 async function runStudioPhotoGrounding(brief: ThreeDBrief): Promise<ReferenceGroundingResult> {
-  const obj = objectGenerationPrompt(brief.primaryObject);
-  const style = brief.styleTags.join(", ") || "realistic";
-  const mat = brief.materialBrief.textureStyle;
-  const prompt = `single isolated ${obj}, ${style}, ${mat}, centered three-quarter view, pure white background, no shadow, studio product photography, eye-level, soft neutral lighting, photorealistic, sharp focus, high detail, no text, no watermark`;
+  const prompt = studioPhotoPrompt(objectGenerationPrompt(brief.primaryObject), brief.styleTags, brief.materialBrief.textureStyle);
 
   const url = pollinationsUrl(prompt, 768, 768);
-  // Start generating the reference image now so it is cached before the first
-  // 3D provider fetches it (cuts perceived latency).
-  prewarmImage(url);
-
   return {
     referenceImages: [url],
     materialBrief: brief.materialBrief,
@@ -609,6 +597,8 @@ export type GeneratorAttempt = {
   error?: string;
   sizeBytes?: number;
   triangleCount?: number;
+  /** Time spent on this attempt, including checking the file. Absent when it was skipped. */
+  ms?: number;
 };
 
 export type GlbValidation = {
@@ -681,7 +671,7 @@ async function generateViaHunyuan3D(
     }
 
     void warmupHunyuan3D();
-    const client = await Client.connect(HUNYUAN3D_SPACE, { hf_token: HF_TOKEN as `hf_${string}` });
+    const client = await connectWithin(() => Client.connect(HUNYUAN3D_SPACE, { hf_token: HF_TOKEN as `hf_${string}` }));
 
     signal?.throwIfAborted();
     const imgData = await fetchImageAsBase64(refUrl);
@@ -751,7 +741,7 @@ async function generateViaTrellis2HF(
     if (!HF_TOKEN) return { url: null, error: "HUGGINGFACE_TOKEN not set on server" };
 
     void warmupTrellis();
-    const client = await Client.connect(TRELLIS_SPACE, { hf_token: HF_TOKEN as `hf_${string}` });
+    const client = await connectWithin(() => Client.connect(TRELLIS_SPACE, { hf_token: HF_TOKEN as `hf_${string}` }));
 
     signal?.throwIfAborted();
     const imgData = await fetchImageAsBase64(refUrl);
@@ -804,40 +794,14 @@ async function generateViaTrellis2Official(
     if (!HF_TOKEN) return { url: null, error: "HUGGINGFACE_TOKEN not set on server" };
 
     void warmupTrellis2();
-    const client = await Client.connect(TRELLIS2_SPACE, { hf_token: HF_TOKEN as `hf_${string}` });
+    const client = await connectWithin(() => Client.connect(TRELLIS2_SPACE, { hf_token: HF_TOKEN as `hf_${string}` }));
 
     signal?.throwIfAborted();
     const imgData = await fetchImageAsBase64(refUrl);
     if (!imgData) return { url: null, error: "Reference image fetch failed" };
     const blob = new Blob([Buffer.from(imgData.base64, "base64")], { type: imgData.mediaType });
 
-    await predictGradio(client, signal, "/start_session", {});
-    const pre = (await predictGradio(client, signal, "/preprocess_image", { input: blob })) as { data: unknown[] };
-    const preprocessed = pre.data?.[0];
-    if (!preprocessed) return { url: null, error: "TRELLIS.2 preprocess returned no image" };
-
-    await predictGradio(client, signal, "/image_to_3d", {
-      image: preprocessed,
-      seed: 42,
-      resolution: brief.polygonBudget === "high" ? "1536" : "1024",
-      ss_guidance_strength: 7.5,
-      ss_guidance_rescale: 0.7,
-      ss_sampling_steps: 12,
-      ss_rescale_t: 5.0,
-      shape_slat_guidance_strength: 7.5,
-      shape_slat_guidance_rescale: 0.5,
-      shape_slat_sampling_steps: 12,
-      shape_slat_rescale_t: 3.0,
-      tex_slat_guidance_strength: 1.0,
-      tex_slat_guidance_rescale: 0.0,
-      tex_slat_sampling_steps: 12,
-      tex_slat_rescale_t: 3.0
-    });
-
-    const result = (await predictGradio(client, signal, "/extract_glb", {
-      decimation_target: brief.polygonBudget === "high" ? 300000 : 100000,
-      texture_size: brief.polygonBudget === "high" ? 2048 : 1024
-    })) as { data: unknown };
+    const result = await generateTrellis2((endpoint, payload) => predictGradio(client, signal, endpoint, payload), blob, brief.polygonBudget === "high");
 
     const url = extractGlbFromGradio(result.data);
     if (!url) return { url: null, error: "TRELLIS.2 returned no GLB" };
@@ -859,7 +823,7 @@ async function generateViaInstantMesh(
     if (!HF_TOKEN) return { url: null, error: "HUGGINGFACE_TOKEN not set on server" };
 
     void warmupInstantMesh();
-    const client = await Client.connect(INSTANTMESH_SPACE, { hf_token: HF_TOKEN as `hf_${string}` });
+    const client = await connectWithin(() => Client.connect(INSTANTMESH_SPACE, { hf_token: HF_TOKEN as `hf_${string}` }));
 
     signal?.throwIfAborted();
     const imgData = await fetchImageAsBase64(refUrl);
@@ -902,7 +866,7 @@ async function generateViaStableFast3D(
     if (!HF_TOKEN) return { url: null, error: "HUGGINGFACE_TOKEN not set on server" };
 
     void warmupStableFast3D();
-    const client = await Client.connect(STABLE_FAST_3D_SPACE, { hf_token: HF_TOKEN as `hf_${string}` });
+    const client = await connectWithin(() => Client.connect(STABLE_FAST_3D_SPACE, { hf_token: HF_TOKEN as `hf_${string}` }));
 
     signal?.throwIfAborted();
     const imgData = await fetchImageAsBase64(refUrl);
@@ -1240,36 +1204,7 @@ type ProviderDescriptor = {
  */
 type CascadeEntry = ProviderDescriptor & { enabled: boolean; timeoutMs: number };
 
-// ─── Circuit breaker ─────────────────────────────────────────────────────────
-// After FAILURE_THRESHOLD consecutive failures a provider is skipped for
-// COOLDOWN_MS. This prevents every request from burning 60-120s on a sleeping
-// HuggingFace Space before falling through to the next provider.
-const _circuitState = new Map<string, { failures: number; cooldownUntil: number }>();
-const FAILURE_THRESHOLD = 3;
-const COOLDOWN_MS = 5 * 60_000;
-
-function isCircuitOpen(key: string): boolean {
-  const s = _circuitState.get(key);
-  if (!s || s.failures < FAILURE_THRESHOLD) return false;
-  if (Date.now() > s.cooldownUntil) {
-    _circuitState.delete(key);
-    return false;
-  }
-  return true;
-}
-
-function recordCircuit(key: string, ok: boolean): void {
-  if (ok) {
-    _circuitState.delete(key);
-    return;
-  }
-  const s = _circuitState.get(key) ?? { failures: 0, cooldownUntil: 0 };
-  s.failures++;
-  if (s.failures >= FAILURE_THRESHOLD) {
-    s.cooldownUntil = Date.now() + COOLDOWN_MS;
-  }
-  _circuitState.set(key, s);
-}
+const providerCircuit = new ProviderCircuit();
 
 async function runSpatialGenerator(
   brief: ThreeDBrief,
@@ -1277,7 +1212,8 @@ async function runSpatialGenerator(
   userImageBase64?: string | null,
   userImageMime?: string | null,
   userHfToken?: string,
-  additionalViews?: Array<{ base64: string; mediaType: string }>
+  additionalViews?: Array<{ base64: string; mediaType: string }>,
+  pictureDataUri?: string
 ): Promise<GeneratorOutcome> {
   const attempts: GeneratorAttempt[] = [];
   const notes: string[] = [];
@@ -1292,7 +1228,8 @@ async function runSpatialGenerator(
   // through Pollinations). Text prompt → the studio photo grounded above.
   const inputRef = userImageBase64
     ? `data:${userImageMime ?? "image/jpeg"};base64,${userImageBase64}`
-    : groundingResult.referenceImages[0] ?? null;
+    : pictureDataUri ?? groundingResult.referenceImages[0] ?? null;
+  const remoteRef = groundingResult.referenceImages[0];
 
   if (!inputRef) {
     attempts.push({ provider: "none", ok: false, error: "No reference image available" });
@@ -1305,7 +1242,7 @@ async function runSpatialGenerator(
   let publicUrlResolved: string | null | undefined;
   const publicUrl = async (): Promise<string | null> => {
     if (publicUrlResolved !== undefined) return publicUrlResolved;
-    if (inputRef.startsWith("http")) publicUrlResolved = inputRef;
+    if (!userImageBase64 && remoteRef?.startsWith("http")) publicUrlResolved = remoteRef;
     else if (userImageBase64) publicUrlResolved = await uploadImageToBlob(userImageBase64, userImageMime ?? "image/jpeg");
     else publicUrlResolved = null;
     return publicUrlResolved;
@@ -1377,7 +1314,7 @@ async function runSpatialGenerator(
   for (const key of order) {
     const entry = entries[key];
     if (!entry || !entry.enabled) continue;
-    if (isCircuitOpen(key)) {
+    if (providerCircuit.isOpen(key, userHfToken)) {
       attempts.push({ provider: entry.name, ok: false, error: "circuit-breaker: skipped (recent failures)" });
       continue;
     }
@@ -1385,13 +1322,14 @@ async function runSpatialGenerator(
     if (remaining < 8_000) break;
 
     debugLog(`[GENERATOR] Trying ${entry.name}…`);
+    const startedAt = Date.now();
     let out: { url: string | null; error: string | null };
     try {
       out = await withProviderDeadline(entry.run, Math.min(entry.timeoutMs, remaining), entry.name);
     } catch (err) {
       if (err instanceof ProviderDeadlineError) {
-        recordCircuit(key, false);
-        attempts.push({ provider: entry.name, ok: false, error: err.message });
+        providerCircuit.record(key, userHfToken, err.message);
+        attempts.push({ provider: entry.name, ok: false, error: err.message, ms: Date.now() - startedAt });
         notes.push("Generation timed out. No further provider was started because remote completion is unknown.");
         break;
       }
@@ -1399,8 +1337,8 @@ async function runSpatialGenerator(
     }
 
     if (!out.url) {
-      recordCircuit(key, false);
-      attempts.push({ provider: entry.name, ok: false, error: out.error ?? undefined });
+      providerCircuit.record(key, userHfToken, out.error);
+      attempts.push({ provider: entry.name, ok: false, error: out.error ?? undefined, ms: Date.now() - startedAt });
       debugLog(`[GENERATOR] ${entry.name} failed: ${out.error ?? "unknown"}`);
       continue;
     }
@@ -1413,10 +1351,11 @@ async function runSpatialGenerator(
       ok: v.ok,
       error: v.ok ? undefined : `${v.reason ?? "validation failed"} — trying next`,
       sizeBytes: v.sizeBytes || undefined,
-      triangleCount: v.triangleCount
+      triangleCount: v.triangleCount,
+      ms: Date.now() - startedAt
     });
     if (v.ok) {
-      recordCircuit(key, true);
+      providerCircuit.succeed(key, userHfToken);
       const mirror = await mirrorGlbToBlob(out.url, brief.primaryObject, userHfToken).catch(
         () => ({ url: out.url as string, mirrored: false, sizeBytes: 0 })
       );
@@ -1426,7 +1365,7 @@ async function runSpatialGenerator(
           : `/api/3d/proxy?src=${encodeURIComponent(mirror.url)}`;
       return { glbUrl, tier: entry.tier, attempts, geometry: v.geometry, notes };
     } else {
-      recordCircuit(key, false);
+      providerCircuit.record(key, userHfToken, v.reason);
       debugLog(`[GENERATOR] ${entry.name} GLB invalid: ${v.reason}`);
     }
   }
@@ -1729,21 +1668,39 @@ export async function* runInterpretPipeline(
       : [{ name: brief.primaryObject, description: brief.description, relativeScale: 1, materialBrief: brief.materialBrief }];
 
     const generatedAssets: GeneratedAsset[] = [];
+    const slotBriefs = slots.map((slot): ThreeDBrief => ({ ...brief, primaryObject: slot.name, description: slot.description, materialBrief: slot.materialBrief }));
+    // Each object in a scene needs its own picture. They are fetched one after another
+    // while earlier objects are being built, because the free service limits each network.
+    const slotGrounding = slots.length > 1 && !body.referenceImage
+      ? await Promise.all(slotBriefs.map(runStudioPhotoGrounding))
+      : slotBriefs.map(() => groundingResult);
+    const pictures = body.referenceImage ? [] : pictureQueue(slotGrounding.map(grounding => grounding.referenceImages[0]));
 
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i];
-      const slotBrief: ThreeDBrief = { ...brief, primaryObject: slot.name, description: slot.description, materialBrief: slot.materialBrief };
+      const slotBrief = slotBriefs[i];
+      const slotStartedAt = Date.now();
 
       yield { type: "generating", log: `[GENERATOR] "${slot.name}" (${i + 1}/${slots.length}) — ${freeOnly ? "Hugging Face Spaces" : "configured provider cascade"}…`, progress: 0.1 + 0.6 * (i / slots.length) };
 
+      const picture = await (pictures[i] ?? { ok: true as const, dataUri: undefined });
+      if (!picture.ok) {
+        const why = picture.reason === "busy" ? "the free picture service is at its limit" : "the picture service did not answer";
+        yield { type: "generating", log: `[FAILED] No reference picture for "${slot.name}": ${why}. Try again in a minute, or add your own photo.`, progress: 0.8 };
+        continue;
+      }
+      yield { type: "generating", log: attemptTimingLog(`${slot.name} picture`, Date.now() - slotStartedAt, []), progress: 0.1 + 0.6 * (i / slots.length) };
+
       const { glbUrl, tier, attempts, geometry, notes } = await runSpatialGenerator(
         slotBrief,
-        groundingResult,
+        slotGrounding[i],
         body.referenceImage?.base64 ?? null,
         body.referenceImage?.mediaType ?? null,
         body.userHfToken,
-        body.referenceImage?.additionalViews
+        body.referenceImage?.additionalViews,
+        picture.dataUri
       );
+      yield { type: "generating", log: attemptTimingLog(slot.name, Date.now() - slotStartedAt, attempts), progress: 0.72 };
       for (const note of notes ?? []) {
         yield { type: "generating", log: `[CAPTURE] ${note}`, progress: 0.72 };
       }

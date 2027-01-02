@@ -1,0 +1,86 @@
+{
+  "started_at": "2027-01-02T11:00:07.201Z",
+  "object": "a friendly fox mascot standing",
+  "style": "cartoon",
+  "prompt": "single isolated a friendly fox mascot standing, cartoon, smooth, centered three-quarter view, pure white background, no shadow, clean 3D character render, simple readable shapes, soft neutral lighting, sharp focus, no text, no watermark",
+  "authentication": "anonymous",
+  "retries": 0,
+  "samples": 1,
+  "picture": {
+    "ok": true,
+    "status": 200,
+    "seconds": 3.17
+  },
+  "attempts": [
+    {
+      "id": "trellis2",
+      "ok": false,
+      "seconds": 2.22,
+      "since_prompt": 5.38,
+      "steps": [
+        {
+          "step": "connect",
+          "seconds": 0.4
+        },
+        {
+          "step": "/start_session",
+          "seconds": 0.22
+        },
+        {
+          "step": "/preprocess_image",
+          "seconds": 1.6
+        }
+      ],
+      "error": "Hugging Face generation failed. The provider may be unavailable or the input unsupported."
+    },
+    {
+      "id": "hunyuan2",
+      "ok": false,
+      "seconds": 90,
+      "since_prompt": 95.38,
+      "steps": [],
+      "error": "timeout"
+    },
+    {
+      "id": "stable-fast-3d",
+      "ok": true,
+      "seconds": 40.42,
+      "since_prompt": 135.81,
+      "steps": [
+        {
+          "step": "connect",
+          "seconds": 0.38
+        },
+        {
+          "step": "/requires_bg_remove",
+          "seconds": 0.17
+        },
+        {
+          "step": "/run_button",
+          "seconds": 10.05
+        },
+        {
+          "step": "/run_button",
+          "seconds": 29.81
+        }
+      ]
+    },
+    {
+      "id": "instantmesh",
+      "ok": false,
+      "seconds": 1.73,
+      "since_prompt": 137.54,
+      "steps": [
+        {
+          "step": "connect",
+          "seconds": 0.39
+        },
+        {
+          "step": "/preprocess",
+          "seconds": 1.21
+        }
+      ],
+      "error": "Hugging Face quota or rate limit reached. Try again when your allowance resets."
+    }
+  ]
+}

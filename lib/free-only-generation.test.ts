@@ -96,7 +96,7 @@ describe("free-only runtime boundaries", () => {
     const submit = vi.fn().mockImplementation((endpoint: string) => ({
       cancel: vi.fn(),
       async *[Symbol.asyncIterator]() {
-        yield { type: "data", data: [endpoint === "/extract_glb" ? source : "preprocessed-image"] };
+        yield { type: "data", data: [endpoint === "/generate_glb" ? source : "preprocessed-image"] };
         yield { type: "status", stage: "complete" };
       }
     }));

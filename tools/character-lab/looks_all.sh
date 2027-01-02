@@ -1,0 +1,4 @@
+cd "$(dirname "$0")"; for k in 0 1 2; do /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P looks.py -- ../looks/geo ../looks 512 72 $k/3 > ../looks/log$k.txt 2>&1 & done; wait
+grep -hE "FAILED|Traceback" ../looks/log*.txt; cat ../looks/log*.txt | grep -c DONE; ../venv/bin/python looks_check.py ../looks
+for g in Toys "Soft and woven" Food Precious "Stone and earth" "Ceramic and glass" "Wood and paper" Nature "Animal patterns" Drawn Digital Party; do :; done
+../venv/bin/python looks_sheet.py ../looks ../looks/sheet_a.png 6 330 "Toys,Soft and woven,Food"; ../venv/bin/python looks_sheet.py ../looks ../looks/sheet_b.png 6 330 "Precious,Stone and earth,Ceramic and glass"; ../venv/bin/python looks_sheet.py ../looks ../looks/sheet_c.png 6 330 "Wood and paper,Nature,Animal patterns"; ../venv/bin/python looks_sheet.py ../looks ../looks/sheet_d.png 6 330 "Drawn,Digital,Party"

@@ -126,10 +126,11 @@ describe("glbToStl", () => {
     expect(stl.byteLength).toBe(84 + 50);
     expect(stl.readUInt32LE(80)).toBe(1);
     // Face normal for a CCW triangle in the XY plane is +Z.
-    expect(stl.readFloatLE(84 + 8)).toBeCloseTo(1);
+    // Millimetres, Z up, resting on the bed: the flat triangle now faces -Y.
+    expect(stl.readFloatLE(84 + 4)).toBeCloseTo(-1);
     // First vertex is world-transformed by the node translation.
-    expect(stl.readFloatLE(84 + 12)).toBeCloseTo(1);
-    expect(stl.readFloatLE(84 + 16)).toBeCloseTo(2);
-    expect(stl.readFloatLE(84 + 20)).toBeCloseTo(3);
+    expect(stl.readFloatLE(84 + 12)).toBeCloseTo(1000);
+    expect(stl.readFloatLE(84 + 16)).toBeCloseTo(-3000);
+    expect(stl.readFloatLE(84 + 20)).toBeCloseTo(0);
   });
 });

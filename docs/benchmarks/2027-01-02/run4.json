@@ -1,0 +1,86 @@
+{
+  "started_at": "2027-01-02T11:09:59.655Z",
+  "object": "a friendly fox mascot standing",
+  "style": "cartoon",
+  "prompt": "single isolated a friendly fox mascot standing, cartoon, smooth, centered three-quarter view, pure white background, no shadow, clean 3D character render, simple readable shapes, soft neutral lighting, sharp focus, no text, no watermark",
+  "authentication": "anonymous",
+  "retries": 0,
+  "samples": 1,
+  "picture": {
+    "ok": true,
+    "seconds": 3.7
+  },
+  "attempts": [
+    {
+      "id": "trellis2",
+      "ok": false,
+      "seconds": 1.03,
+      "since_prompt": 4.73,
+      "steps": [
+        {
+          "step": "connect",
+          "seconds": 0.37
+        },
+        {
+          "step": "/start_session",
+          "seconds": 0.15
+        }
+      ],
+      "error": "Hugging Face quota or rate limit reached. Try again when your allowance resets."
+    },
+    {
+      "id": "hunyuan2",
+      "ok": false,
+      "seconds": 0.54,
+      "since_prompt": 5.27,
+      "steps": [
+        {
+          "step": "connect",
+          "seconds": 0.36
+        }
+      ],
+      "error": "Hugging Face quota or rate limit reached. Try again when your allowance resets."
+    },
+    {
+      "id": "stable-fast-3d",
+      "ok": true,
+      "seconds": 6.23,
+      "since_prompt": 11.51,
+      "steps": [
+        {
+          "step": "connect",
+          "seconds": 0.28
+        },
+        {
+          "step": "/requires_bg_remove",
+          "seconds": 0.19
+        },
+        {
+          "step": "/run_button",
+          "seconds": 4.04
+        },
+        {
+          "step": "/run_button",
+          "seconds": 1.72
+        }
+      ]
+    },
+    {
+      "id": "instantmesh",
+      "ok": false,
+      "seconds": 1.73,
+      "since_prompt": 13.23,
+      "steps": [
+        {
+          "step": "connect",
+          "seconds": 0.34
+        },
+        {
+          "step": "/preprocess",
+          "seconds": 1.27
+        }
+      ],
+      "error": "Hugging Face quota or rate limit reached. Try again when your allowance resets."
+    }
+  ]
+}

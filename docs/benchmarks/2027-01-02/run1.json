@@ -1,0 +1,15 @@
+{
+  "started_at": "2027-01-02T10:58:35.095Z",
+  "object": "a friendly fox mascot standing",
+  "style": "cartoon",
+  "prompt": "single isolated a friendly fox mascot standing, cartoon, smooth, centered three-quarter view, pure white background, no shadow, clean 3D character render, simple readable shapes, soft neutral lighting, sharp focus, no text, no watermark",
+  "authentication": "anonymous",
+  "retries": 0,
+  "samples": 1,
+  "picture": {
+    "ok": false,
+    "status": 503,
+    "seconds": 2.91
+  },
+  "attempts": []
+}
