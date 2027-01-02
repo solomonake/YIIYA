@@ -1,0 +1,1734 @@
+{
+ "limits": {
+  "shape": 0.78,
+  "separation": 12.0,
+  "face": 12.0,
+  "blown": 0.08,
+  "black": 0.25,
+  "different": 10.0
+ },
+ "styles": [
+  {
+   "i": 0,
+   "name": "Vinyl toy",
+   "shape": 1.0,
+   "separation": 34.056,
+   "face": 27.157,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    18.2,
+    "Cartoon ink"
+   ]
+  },
+  {
+   "i": 1,
+   "name": "Flocked toy",
+   "shape": 1.0,
+   "separation": 24.794,
+   "face": 24.976,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    20.3,
+    "Sequin dress"
+   ]
+  },
+  {
+   "i": 2,
+   "name": "Building blocks",
+   "shape": 0.843,
+   "separation": 50.514,
+   "face": 20.135,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    20.3,
+    "Cartoon ink"
+   ]
+  },
+  {
+   "i": 3,
+   "name": "Brick set",
+   "shape": 0.808,
+   "separation": 62.123,
+   "face": 16.87,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    32.7,
+    "Modelling clay"
+   ]
+  },
+  {
+   "i": 4,
+   "name": "Big wooden cubes",
+   "shape": 0.783,
+   "separation": 36.206,
+   "face": 17.867,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    16.0,
+    "Carved oak"
+   ]
+  },
+  {
+   "i": 5,
+   "name": "Balloon dog",
+   "shape": 0.923,
+   "separation": 47.415,
+   "face": 20.754,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    27.1,
+    "Pom-pom"
+   ]
+  },
+  {
+   "i": 6,
+   "name": "Foil party balloon",
+   "shape": 0.923,
+   "separation": 34.808,
+   "face": 20.497,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    19.2,
+    "Polished gold"
+   ]
+  },
+  {
+   "i": 7,
+   "name": "Bath toy rubber",
+   "shape": 0.923,
+   "separation": 64.214,
+   "face": 21.781,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    31.6,
+    "Sugar-coated jelly"
+   ]
+  },
+  {
+   "i": 8,
+   "name": "Modelling clay",
+   "shape": 0.913,
+   "separation": 44.825,
+   "face": 24.425,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    25.5,
+    "Watercolour"
+   ]
+  },
+  {
+   "i": 9,
+   "name": "Painted tin toy",
+   "shape": 1.0,
+   "separation": 55.77,
+   "face": 25.607,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.3,
+    "Hand knit wool"
+   ]
+  },
+  {
+   "i": 10,
+   "name": "Glow stick toy",
+   "shape": 1.0,
+   "separation": 127.398,
+   "face": 30.777,
+   "blown": 0.0,
+   "black": 0.002,
+   "fail": [],
+   "nearest": [
+    28.3,
+    "Carved jade"
+   ]
+  },
+  {
+   "i": 11,
+   "name": "Jelly rubber",
+   "shape": 0.923,
+   "separation": 64.527,
+   "face": 23.378,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    23.7,
+    "Vinyl toy"
+   ]
+  },
+  {
+   "i": 12,
+   "name": "Plush toy",
+   "shape": 0.891,
+   "separation": 28.059,
+   "face": 25.582,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    24.0,
+    "Building blocks"
+   ]
+  },
+  {
+   "i": 13,
+   "name": "Teddy bear",
+   "shape": 0.891,
+   "separation": 29.32,
+   "face": 25.927,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    12.6,
+    "Stitched leather"
+   ]
+  },
+  {
+   "i": 14,
+   "name": "Shaggy monster",
+   "shape": 0.782,
+   "separation": 35.588,
+   "face": 21.735,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    23.5,
+    "Hexagon tiles"
+   ]
+  },
+  {
+   "i": 15,
+   "name": "Snow beast fur",
+   "shape": 0.782,
+   "separation": 20.912,
+   "face": 22.537,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    18.6,
+    "Opal"
+   ]
+  },
+  {
+   "i": 16,
+   "name": "Red panda fur",
+   "shape": 0.782,
+   "separation": 33.902,
+   "face": 24.343,
+   "blown": 0.0,
+   "black": 0.005,
+   "fail": [],
+   "nearest": [
+    16.1,
+    "Teddy bear"
+   ]
+  },
+  {
+   "i": 17,
+   "name": "Hand knit wool",
+   "shape": 0.936,
+   "separation": 52.318,
+   "face": 21.55,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.3,
+    "Painted tin toy"
+   ]
+  },
+  {
+   "i": 18,
+   "name": "Winter jumper",
+   "shape": 0.936,
+   "separation": 42.912,
+   "face": 21.963,
+   "blown": 0.0,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    18.7,
+    "Roman mosaic"
+   ]
+  },
+  {
+   "i": 19,
+   "name": "Coiled rope",
+   "shape": 0.943,
+   "separation": 40.323,
+   "face": 26.226,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    14.7,
+    "Cork"
+   ]
+  },
+  {
+   "i": 20,
+   "name": "Felt craft",
+   "shape": 1.0,
+   "separation": 38.382,
+   "face": 26.065,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    21.8,
+    "Sugar-coated jelly"
+   ]
+  },
+  {
+   "i": 21,
+   "name": "Blue denim",
+   "shape": 1.0,
+   "separation": 44.257,
+   "face": 26.317,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    21.2,
+    "Winter jumper"
+   ]
+  },
+  {
+   "i": 22,
+   "name": "Royal velvet",
+   "shape": 1.0,
+   "separation": 27.892,
+   "face": 27.314,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    26.3,
+    "Milk chocolate"
+   ]
+  },
+  {
+   "i": 23,
+   "name": "Patchwork quilt",
+   "shape": 1.0,
+   "separation": 35.143,
+   "face": 26.684,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    30.8,
+    "White marble"
+   ]
+  },
+  {
+   "i": 24,
+   "name": "Pom-pom",
+   "shape": 0.862,
+   "separation": 48.947,
+   "face": 27.563,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    26.5,
+    "Coral reef"
+   ]
+  },
+  {
+   "i": 25,
+   "name": "Stitched leather",
+   "shape": 1.0,
+   "separation": 47.874,
+   "face": 27.338,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    12.6,
+    "Teddy bear"
+   ]
+  },
+  {
+   "i": 26,
+   "name": "Milk chocolate",
+   "shape": 1.0,
+   "separation": 33.644,
+   "face": 19.533,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    19.2,
+    "Stitched leather"
+   ]
+  },
+  {
+   "i": 27,
+   "name": "White chocolate",
+   "shape": 1.0,
+   "separation": 19.608,
+   "face": 20.901,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    18.8,
+    "Silver birch"
+   ]
+  },
+  {
+   "i": 28,
+   "name": "Gummy sweet",
+   "shape": 0.923,
+   "separation": 49.805,
+   "face": 22.085,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    18.8,
+    "Strawberry"
+   ]
+  },
+  {
+   "i": 29,
+   "name": "Sugar-coated jelly",
+   "shape": 0.923,
+   "separation": 47.663,
+   "face": 20.86,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    21.8,
+    "Felt craft"
+   ]
+  },
+  {
+   "i": 30,
+   "name": "Iced gingerbread",
+   "shape": 1.0,
+   "separation": 34.874,
+   "face": 27.697,
+   "blown": 0.0,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    17.0,
+    "Terracotta"
+   ]
+  },
+  {
+   "i": 31,
+   "name": "Doughnut sprinkles",
+   "shape": 0.989,
+   "separation": 42.721,
+   "face": 25.597,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    29.4,
+    "Pom-pom"
+   ]
+  },
+  {
+   "i": 32,
+   "name": "Candy cane",
+   "shape": 1.0,
+   "separation": 36.759,
+   "face": 27.043,
+   "blown": 0.002,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    38.3,
+    "White chocolate"
+   ]
+  },
+  {
+   "i": 33,
+   "name": "Glazed honey",
+   "shape": 1.0,
+   "separation": 42.483,
+   "face": 18.423,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    15.8,
+    "Polished gold"
+   ]
+  },
+  {
+   "i": 34,
+   "name": "Strawberry",
+   "shape": 0.923,
+   "separation": 39.144,
+   "face": 20.345,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    18.8,
+    "Gummy sweet"
+   ]
+  },
+  {
+   "i": 35,
+   "name": "Watermelon",
+   "shape": 0.923,
+   "separation": 44.427,
+   "face": 21.371,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    25.7,
+    "Dragon scales"
+   ]
+  },
+  {
+   "i": 36,
+   "name": "Polished gold",
+   "shape": 1.0,
+   "separation": 44.286,
+   "face": 18.011,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    15.8,
+    "Glazed honey"
+   ]
+  },
+  {
+   "i": 37,
+   "name": "Brushed silver",
+   "shape": 1.0,
+   "separation": 12.477,
+   "face": 21.624,
+   "blown": 0.002,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.2,
+    "Fresh snow"
+   ]
+  },
+  {
+   "i": 38,
+   "name": "Rose gold",
+   "shape": 1.0,
+   "separation": 25.943,
+   "face": 18.345,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    21.8,
+    "Mirror chrome"
+   ]
+  },
+  {
+   "i": 39,
+   "name": "Mirror chrome",
+   "shape": 1.0,
+   "separation": 12.101,
+   "face": 19.353,
+   "blown": 0.021,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    21.8,
+    "Rose gold"
+   ]
+  },
+  {
+   "i": 40,
+   "name": "Aged bronze",
+   "shape": 1.0,
+   "separation": 40.149,
+   "face": 18.83,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    20.7,
+    "Carved oak"
+   ]
+  },
+  {
+   "i": 41,
+   "name": "Green copper",
+   "shape": 1.0,
+   "separation": 36.834,
+   "face": 22.665,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    24.0,
+    "Crackle glaze"
+   ]
+  },
+  {
+   "i": 42,
+   "name": "Carved jade",
+   "shape": 1.0,
+   "separation": 22.31,
+   "face": 23.146,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    14.1,
+    "Frosted sea glass"
+   ]
+  },
+  {
+   "i": 43,
+   "name": "Gem encrusted",
+   "shape": 0.945,
+   "separation": 37.273,
+   "face": 29.856,
+   "blown": 0.0,
+   "black": 0.056,
+   "fail": [],
+   "nearest": [
+    35.2,
+    "Jelly rubber"
+   ]
+  },
+  {
+   "i": 44,
+   "name": "Gold coins",
+   "shape": 0.934,
+   "separation": 35.969,
+   "face": 21.668,
+   "blown": 0.001,
+   "black": 0.033,
+   "fail": [],
+   "nearest": [
+    32.0,
+    "Carved oak"
+   ]
+  },
+  {
+   "i": 45,
+   "name": "Pearl",
+   "shape": 0.923,
+   "separation": 27.383,
+   "face": 21.085,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    16.6,
+    "Opal"
+   ]
+  },
+  {
+   "i": 46,
+   "name": "Opal",
+   "shape": 1.0,
+   "separation": 49.093,
+   "face": 29.684,
+   "blown": 0.0,
+   "black": 0.002,
+   "fail": [],
+   "nearest": [
+    16.6,
+    "Pearl"
+   ]
+  },
+  {
+   "i": 47,
+   "name": "Amethyst crystal",
+   "shape": 0.993,
+   "separation": 59.837,
+   "face": 24.06,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    24.1,
+    "Jelly rubber"
+   ]
+  },
+  {
+   "i": 48,
+   "name": "White marble",
+   "shape": 1.0,
+   "separation": 15.028,
+   "face": 22.106,
+   "blown": 0.004,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.0,
+    "Fresh snow"
+   ]
+  },
+  {
+   "i": 49,
+   "name": "Black marble",
+   "shape": 1.0,
+   "separation": 31.11,
+   "face": 20.712,
+   "blown": 0.001,
+   "black": 0.016,
+   "fail": [],
+   "nearest": [
+    23.1,
+    "Dark walnut"
+   ]
+  },
+  {
+   "i": 50,
+   "name": "Grey granite",
+   "shape": 1.0,
+   "separation": 31.063,
+   "face": 22.811,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    20.1,
+    "Opal"
+   ]
+  },
+  {
+   "i": 51,
+   "name": "Terracotta",
+   "shape": 1.0,
+   "separation": 52.502,
+   "face": 20.509,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.0,
+    "Iced gingerbread"
+   ]
+  },
+  {
+   "i": 52,
+   "name": "Carved sandstone",
+   "shape": 1.0,
+   "separation": 60.419,
+   "face": 22.79,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    18.1,
+    "Terracotta"
+   ]
+  },
+  {
+   "i": 53,
+   "name": "Poured concrete",
+   "shape": 1.0,
+   "separation": 46.708,
+   "face": 21.029,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.8,
+    "Cork"
+   ]
+  },
+  {
+   "i": 54,
+   "name": "Terrazzo",
+   "shape": 1.0,
+   "separation": 25.866,
+   "face": 20.611,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    23.3,
+    "Newspaper mache"
+   ]
+  },
+  {
+   "i": 55,
+   "name": "River pebbles",
+   "shape": 0.947,
+   "separation": 34.242,
+   "face": 24.548,
+   "blown": 0.0,
+   "black": 0.003,
+   "fail": [],
+   "nearest": [
+    20.9,
+    "Grey granite"
+   ]
+  },
+  {
+   "i": 56,
+   "name": "Cooling lava",
+   "shape": 0.913,
+   "separation": 37.607,
+   "face": 23.962,
+   "blown": 0.0,
+   "black": 0.21,
+   "fail": [],
+   "nearest": [
+    35.7,
+    "Carbon fibre"
+   ]
+  },
+  {
+   "i": 57,
+   "name": "Obsidian",
+   "shape": 0.993,
+   "separation": 42.224,
+   "face": 21.156,
+   "blown": 0.005,
+   "black": 0.065,
+   "fail": [],
+   "nearest": [
+    22.7,
+    "Studded punk"
+   ]
+  },
+  {
+   "i": 58,
+   "name": "Glacier ice",
+   "shape": 0.993,
+   "separation": 24.124,
+   "face": 23.533,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    19.3,
+    "Brushed silver"
+   ]
+  },
+  {
+   "i": 59,
+   "name": "Fresh snow",
+   "shape": 0.913,
+   "separation": 32.135,
+   "face": 20.979,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.0,
+    "White marble"
+   ]
+  },
+  {
+   "i": 60,
+   "name": "Blue and white china",
+   "shape": 1.0,
+   "separation": 25.456,
+   "face": 26.087,
+   "blown": 0.001,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    26.0,
+    "White marble"
+   ]
+  },
+  {
+   "i": 61,
+   "name": "Gold-mended pottery",
+   "shape": 1.0,
+   "separation": 27.875,
+   "face": 27.037,
+   "blown": 0.001,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    25.2,
+    "Grey granite"
+   ]
+  },
+  {
+   "i": 62,
+   "name": "Crackle glaze",
+   "shape": 1.0,
+   "separation": 26.349,
+   "face": 26.281,
+   "blown": 0.001,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    16.2,
+    "Silver birch"
+   ]
+  },
+  {
+   "i": 63,
+   "name": "Drip glaze stoneware",
+   "shape": 1.0,
+   "separation": 23.657,
+   "face": 26.39,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    27.2,
+    "Blue denim"
+   ]
+  },
+  {
+   "i": 64,
+   "name": "Stained glass",
+   "shape": 1.0,
+   "separation": 45.004,
+   "face": 25.185,
+   "blown": 0.001,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    48.6,
+    "Grey granite"
+   ]
+  },
+  {
+   "i": 65,
+   "name": "Blown glass",
+   "shape": 0.923,
+   "separation": 31.306,
+   "face": 21.286,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.2,
+    "Crystal facets"
+   ]
+  },
+  {
+   "i": 66,
+   "name": "Frosted sea glass",
+   "shape": 0.923,
+   "separation": 32.185,
+   "face": 19.834,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    14.1,
+    "Carved jade"
+   ]
+  },
+  {
+   "i": 67,
+   "name": "Roman mosaic",
+   "shape": 0.945,
+   "separation": 49.363,
+   "face": 26.49,
+   "blown": 0.0,
+   "black": 0.004,
+   "fail": [],
+   "nearest": [
+    18.7,
+    "Winter jumper"
+   ]
+  },
+  {
+   "i": 68,
+   "name": "Hexagon tiles",
+   "shape": 0.934,
+   "separation": 34.017,
+   "face": 26.093,
+   "blown": 0.002,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    23.5,
+    "Shaggy monster"
+   ]
+  },
+  {
+   "i": 69,
+   "name": "Enamel jewellery",
+   "shape": 1.0,
+   "separation": 36.124,
+   "face": 26.061,
+   "blown": 0.001,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    27.1,
+    "Blue denim"
+   ]
+  },
+  {
+   "i": 70,
+   "name": "Carved oak",
+   "shape": 1.0,
+   "separation": 41.988,
+   "face": 21.815,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    16.0,
+    "Big wooden cubes"
+   ]
+  },
+  {
+   "i": 71,
+   "name": "Dark walnut",
+   "shape": 1.0,
+   "separation": 42.809,
+   "face": 20.122,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    15.8,
+    "Teddy bear"
+   ]
+  },
+  {
+   "i": 72,
+   "name": "Silver birch",
+   "shape": 1.0,
+   "separation": 26.54,
+   "face": 23.036,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    16.2,
+    "Crackle glaze"
+   ]
+  },
+  {
+   "i": 73,
+   "name": "Cork",
+   "shape": 1.0,
+   "separation": 47.005,
+   "face": 21.732,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    14.7,
+    "Coiled rope"
+   ]
+  },
+  {
+   "i": 74,
+   "name": "Stacked cardboard",
+   "shape": 0.95,
+   "separation": 47.886,
+   "face": 23.043,
+   "blown": 0.0,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    16.8,
+    "Carved oak"
+   ]
+  },
+  {
+   "i": 75,
+   "name": "Plywood slices",
+   "shape": 0.946,
+   "separation": 22.045,
+   "face": 21.511,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.8,
+    "Terracotta"
+   ]
+  },
+  {
+   "i": 76,
+   "name": "Folded paper",
+   "shape": 0.952,
+   "separation": 62.82,
+   "face": 26.186,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    20.3,
+    "Coral reef"
+   ]
+  },
+  {
+   "i": 77,
+   "name": "Rainbow paper stack",
+   "shape": 0.921,
+   "separation": 49.859,
+   "face": 27.045,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    47.9,
+    "Plywood slices"
+   ]
+  },
+  {
+   "i": 78,
+   "name": "Newspaper mache",
+   "shape": 1.0,
+   "separation": 43.347,
+   "face": 21.039,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    18.0,
+    "Poured concrete"
+   ]
+  },
+  {
+   "i": 79,
+   "name": "Craft paper collage",
+   "shape": 0.993,
+   "separation": 59.646,
+   "face": 26.785,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    24.5,
+    "Carved oak"
+   ]
+  },
+  {
+   "i": 80,
+   "name": "Topiary hedge",
+   "shape": 0.824,
+   "separation": 42.572,
+   "face": 23.451,
+   "blown": 0.0,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    25.5,
+    "Dragon scales"
+   ]
+  },
+  {
+   "i": 81,
+   "name": "Autumn leaves",
+   "shape": 0.824,
+   "separation": 70.91,
+   "face": 24.363,
+   "blown": 0.0,
+   "black": 0.004,
+   "fail": [],
+   "nearest": [
+    21.5,
+    "Terracotta"
+   ]
+  },
+  {
+   "i": 82,
+   "name": "Lawn grass",
+   "shape": 0.812,
+   "separation": 62.327,
+   "face": 22.878,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    28.4,
+    "Topiary hedge"
+   ]
+  },
+  {
+   "i": 83,
+   "name": "Flower garden",
+   "shape": 0.909,
+   "separation": 56.379,
+   "face": 26.6,
+   "blown": 0.0,
+   "black": 0.003,
+   "fail": [],
+   "nearest": [
+    28.2,
+    "Pom-pom"
+   ]
+  },
+  {
+   "i": 84,
+   "name": "Parrot feathers",
+   "shape": 0.832,
+   "separation": 59.496,
+   "face": 22.789,
+   "blown": 0.0,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    30.5,
+    "Bead craft"
+   ]
+  },
+  {
+   "i": 85,
+   "name": "Peacock feathers",
+   "shape": 0.832,
+   "separation": 50.945,
+   "face": 23.23,
+   "blown": 0.0,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    24.5,
+    "Shaggy monster"
+   ]
+  },
+  {
+   "i": 86,
+   "name": "Dragon scales",
+   "shape": 0.882,
+   "separation": 34.805,
+   "face": 25.287,
+   "blown": 0.0,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    20.8,
+    "Circuit board"
+   ]
+  },
+  {
+   "i": 87,
+   "name": "Koi scales",
+   "shape": 0.882,
+   "separation": 33.303,
+   "face": 26.567,
+   "blown": 0.004,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    30.3,
+    "White marble"
+   ]
+  },
+  {
+   "i": 88,
+   "name": "Coral reef",
+   "shape": 0.921,
+   "separation": 56.249,
+   "face": 27.11,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    18.5,
+    "Hand knit wool"
+   ]
+  },
+  {
+   "i": 89,
+   "name": "Mossy stone",
+   "shape": 0.913,
+   "separation": 39.38,
+   "face": 25.931,
+   "blown": 0.0,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    25.3,
+    "Grey granite"
+   ]
+  },
+  {
+   "i": 90,
+   "name": "Tiger",
+   "shape": 1.0,
+   "separation": 53.98,
+   "face": 26.515,
+   "blown": 0.0,
+   "black": 0.006,
+   "fail": [],
+   "nearest": [
+    32.6,
+    "Craft paper collage"
+   ]
+  },
+  {
+   "i": 91,
+   "name": "Leopard",
+   "shape": 1.0,
+   "separation": 36.934,
+   "face": 26.401,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    25.2,
+    "Carved oak"
+   ]
+  },
+  {
+   "i": 92,
+   "name": "Zebra",
+   "shape": 1.0,
+   "separation": 44.274,
+   "face": 25.914,
+   "blown": 0.0,
+   "black": 0.005,
+   "fail": [],
+   "nearest": [
+    26.7,
+    "White chocolate"
+   ]
+  },
+  {
+   "i": 93,
+   "name": "Giraffe",
+   "shape": 1.0,
+   "separation": 38.96,
+   "face": 25.923,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    21.8,
+    "Cork"
+   ]
+  },
+  {
+   "i": 94,
+   "name": "Dairy cow",
+   "shape": 1.0,
+   "separation": 49.237,
+   "face": 27.863,
+   "blown": 0.0,
+   "black": 0.003,
+   "fail": [],
+   "nearest": [
+    28.8,
+    "Silver birch"
+   ]
+  },
+  {
+   "i": 95,
+   "name": "Poison dart frog",
+   "shape": 1.0,
+   "separation": 51.594,
+   "face": 25.95,
+   "blown": 0.0,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    34.0,
+    "Glacier ice"
+   ]
+  },
+  {
+   "i": 96,
+   "name": "Ladybird",
+   "shape": 0.923,
+   "separation": 42.681,
+   "face": 20.988,
+   "blown": 0.001,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    30.7,
+    "Hand knit wool"
+   ]
+  },
+  {
+   "i": 97,
+   "name": "Cartoon ink",
+   "shape": 1.0,
+   "separation": 78.187,
+   "face": 33.683,
+   "blown": 0.0,
+   "black": 0.005,
+   "fail": [],
+   "nearest": [
+    18.2,
+    "Vinyl toy"
+   ]
+  },
+  {
+   "i": 98,
+   "name": "Comic book dots",
+   "shape": 1.0,
+   "separation": 100.805,
+   "face": 33.702,
+   "blown": 0.0,
+   "black": 0.006,
+   "fail": [],
+   "nearest": [
+    21.9,
+    "Flocked toy"
+   ]
+  },
+  {
+   "i": 99,
+   "name": "Pencil sketch",
+   "shape": 1.0,
+   "separation": 22.355,
+   "face": 25.019,
+   "blown": 0.002,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.4,
+    "White marble"
+   ]
+  },
+  {
+   "i": 100,
+   "name": "Blueprint",
+   "shape": 0.993,
+   "separation": 38.763,
+   "face": 15.902,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    24.6,
+    "Glacier ice"
+   ]
+  },
+  {
+   "i": 101,
+   "name": "Two-colour print",
+   "shape": 1.0,
+   "separation": 46.826,
+   "face": 25.818,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    25.0,
+    "Hand knit wool"
+   ]
+  },
+  {
+   "i": 102,
+   "name": "Woodcut",
+   "shape": 1.0,
+   "separation": 79.112,
+   "face": 30.146,
+   "blown": 0.0,
+   "black": 0.067,
+   "fail": [],
+   "nearest": [
+    20.6,
+    "Silver birch"
+   ]
+  },
+  {
+   "i": 103,
+   "name": "Watercolour",
+   "shape": 1.0,
+   "separation": 26.774,
+   "face": 33.61,
+   "blown": 0.0,
+   "black": 0.004,
+   "fail": [],
+   "nearest": [
+    21.2,
+    "Fresh snow"
+   ]
+  },
+  {
+   "i": 104,
+   "name": "Bold pop art",
+   "shape": 1.0,
+   "separation": 70.733,
+   "face": 33.968,
+   "blown": 0.0,
+   "black": 0.011,
+   "fail": [],
+   "nearest": [
+    22.4,
+    "Blown glass"
+   ]
+  },
+  {
+   "i": 105,
+   "name": "Low poly",
+   "shape": 0.952,
+   "separation": 49.587,
+   "face": 26.092,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    24.3,
+    "Cartoon ink"
+   ]
+  },
+  {
+   "i": 106,
+   "name": "Crystal facets",
+   "shape": 0.993,
+   "separation": 35.885,
+   "face": 25.397,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    17.2,
+    "Blown glass"
+   ]
+  },
+  {
+   "i": 107,
+   "name": "Wire sculpture",
+   "shape": 0.786,
+   "separation": 65.361,
+   "face": 24.888,
+   "blown": 0.0,
+   "black": 0.048,
+   "fail": [],
+   "nearest": [
+    34.1,
+    "Dark walnut"
+   ]
+  },
+  {
+   "i": 108,
+   "name": "Molecule model",
+   "shape": 0.782,
+   "separation": 65.309,
+   "face": 19.47,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    35.9,
+    "Watercolour"
+   ]
+  },
+  {
+   "i": 109,
+   "name": "Hologram",
+   "shape": 0.946,
+   "separation": 85.767,
+   "face": 30.696,
+   "blown": 0.0,
+   "black": 0.004,
+   "fail": [],
+   "nearest": [
+    24.1,
+    "Watercolour"
+   ]
+  },
+  {
+   "i": 110,
+   "name": "Neon wire",
+   "shape": 0.786,
+   "separation": 76.776,
+   "face": 26.654,
+   "blown": 0.0,
+   "black": 0.002,
+   "fail": [],
+   "nearest": [
+    33.6,
+    "Doughnut sprinkles"
+   ]
+  },
+  {
+   "i": 111,
+   "name": "Galaxy",
+   "shape": 1.0,
+   "separation": 49.521,
+   "face": 27.028,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    32.0,
+    "Jelly rubber"
+   ]
+  },
+  {
+   "i": 112,
+   "name": "Contour map",
+   "shape": 0.921,
+   "separation": 49.248,
+   "face": 27.899,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    23.7,
+    "Carved jade"
+   ]
+  },
+  {
+   "i": 113,
+   "name": "Circuit board",
+   "shape": 1.0,
+   "separation": 31.512,
+   "face": 25.82,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    20.8,
+    "Dragon scales"
+   ]
+  },
+  {
+   "i": 114,
+   "name": "Carbon fibre",
+   "shape": 1.0,
+   "separation": 36.455,
+   "face": 20.422,
+   "blown": 0.001,
+   "black": 0.005,
+   "fail": [],
+   "nearest": [
+    23.1,
+    "Dark walnut"
+   ]
+  },
+  {
+   "i": 115,
+   "name": "Disco ball",
+   "shape": 0.945,
+   "separation": 43.36,
+   "face": 27.232,
+   "blown": 0.008,
+   "black": 0.06,
+   "fail": [],
+   "nearest": [
+    44.5,
+    "Galaxy"
+   ]
+  },
+  {
+   "i": 116,
+   "name": "Sequin dress",
+   "shape": 0.965,
+   "separation": 36.59,
+   "face": 23.333,
+   "blown": 0.0,
+   "black": 0.001,
+   "fail": [],
+   "nearest": [
+    20.3,
+    "Flocked toy"
+   ]
+  },
+  {
+   "i": 117,
+   "name": "Mermaid sequins",
+   "shape": 0.965,
+   "separation": 38.379,
+   "face": 24.436,
+   "blown": 0.0,
+   "black": 0.004,
+   "fail": [],
+   "nearest": [
+    31.2,
+    "Grey granite"
+   ]
+  },
+  {
+   "i": 118,
+   "name": "Glitter",
+   "shape": 1.0,
+   "separation": 51.836,
+   "face": 24.326,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    28.0,
+    "Vinyl toy"
+   ]
+  },
+  {
+   "i": 119,
+   "name": "Bead craft",
+   "shape": 0.93,
+   "separation": 43.984,
+   "face": 25.622,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    28.9,
+    "Hand knit wool"
+   ]
+  },
+  {
+   "i": 120,
+   "name": "Oil-slick chrome",
+   "shape": 1.0,
+   "separation": 47.725,
+   "face": 24.436,
+   "blown": 0.0,
+   "black": 0.008,
+   "fail": [],
+   "nearest": [
+    36.3,
+    "Grey granite"
+   ]
+  },
+  {
+   "i": 121,
+   "name": "Studded punk",
+   "shape": 0.921,
+   "separation": 40.467,
+   "face": 27.349,
+   "blown": 0.0,
+   "black": 0.054,
+   "fail": [],
+   "nearest": [
+    22.7,
+    "Obsidian"
+   ]
+  },
+  {
+   "i": 122,
+   "name": "Camouflage",
+   "shape": 1.0,
+   "separation": 37.616,
+   "face": 25.615,
+   "blown": 0.0,
+   "black": 0.0,
+   "fail": [],
+   "nearest": [
+    23.8,
+    "Carved oak"
+   ]
+  }
+ ]
+}

@@ -1,3 +1,25 @@
+## Usable 3D engine (2027-01-02)
+
+Branch `claude/usable-3d-engine`. Draft pull request open, not merged or deployed.
+
+Generation faults found by running the real path, all fixed here with tests:
+- TRELLIS.2 changed its Space on 2026-12-02; our first-choice generator called an address that no longer exists.
+- Hunyuan3D-2 accepted no connection, used its whole 90 s and then ended the run. Connections now stop at 12 s and move on.
+- The free picture service allows one new picture per 45 s per network. We asked for each picture twice. Now once, with waiting.
+- Every object in a scene shared one picture. Cartoon prompts asked for a photo. One used-up quota blocked everyone.
+- STL export ignored the skeleton (squashed), wrote metres as millimetres, and lay on its back.
+New: `lib/scene/stability.ts` adds a standing result to the validation report. `height_mm` sets the print height.
+Each attempt now records its time.
+
+Timing, one anonymous run each, not a rate: 135.8 s before and 11.5 s after, both by Stable Fast 3D.
+TRELLIS.2's new address is unproven: the run hit its quota before generating. Evidence: `docs/benchmarks/2027-01-02`.
+
+Homepage: Tobi, Sprout, Nova and Dino walk, wave and idle. Luffy was removed because the character belongs to someone else.
+Styles, eyes, hands, legs and print results: `tools/character-lab/README.md`. Research: `docs/research`.
+Not done: styles on web files, new parts on characters, a trained model, a real phone, a physical print, human ratings.
+Human boundaries: merge, deploy, spending, downloads, Hugging Face upload.
+Next exact action: run 30 fixed prompts with a signed-in Hugging Face token and report the success rate and times.
+
 ## Reconstruction-quality benchmark
 
 Branch `cursor/reconstruction-quality-benchmark-1ec2`. One command:
