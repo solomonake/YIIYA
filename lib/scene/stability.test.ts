@@ -34,4 +34,36 @@ describe("will it stand", () => {
     expect(measureStanding(box(10, 10, 10).slice(0, 9 * 10))).toEqual({ status: "not_measured", reason: "open surface" });
     expect(measureStanding(new Float64Array())).toEqual({ status: "not_measured", reason: "open surface" });
   });
+
+  const join = (...parts: TriangleSoup[]) => new Float64Array(parts.flatMap(part => Array.from(part)));
+  const moved = (t: TriangleSoup, y: number, scale = 1) => t.map((v, i) => v * scale + (i % 3 === 1 ? y : 0));
+
+  it("measures a closed body with an open part hidden inside it", () => {
+    const openPart = moved(box(4, 4, 4), 15).slice(0, 9 * 10);
+    const result = measureStanding(join(box(10, 40, 10), openPart));
+    expect(result).toMatchObject({ status: "measured", method: "estimated", verdict: "steady" });
+    if (result.status === "measured") expect(Math.abs(result.tipsAtDegrees - 14.04)).toBeLessThanOrEqual(1.5);
+  });
+
+  it("does not count overlapping parts twice", () => {
+    // A second copy of the top half, inside the block, must not make it look top heavy.
+    const result = measureStanding(join(box(10, 40, 10), ...[0, 1, 2].map(() => moved(box(9, 19, 9), 20.5))));
+    if (result.status !== "measured") throw new Error("expected a result");
+    expect(Math.abs(result.tipsAtDegrees - 14.04)).toBeLessThanOrEqual(1.5);
+  });
+
+  it("still refuses when the body itself is open, even with a closed part inside", () => {
+    const openBody = box(10, 40, 10).slice(0, 9 * 10);
+    expect(measureStanding(openBody)).toEqual({ status: "not_measured", reason: "open surface" });
+    expect(measureStanding(join(openBody, moved(box(3, 3, 3), 15)))).toEqual({ status: "not_measured", reason: "open surface" });
+  });
+
+  it("does not call a small rock onto a wider part a fall", () => {
+    // A narrow foot under a wide tower. On the foot alone it passes its balance at 2 degrees,
+    // lands on the tower's own edge at 4, and only really falls near 18.
+    const foot = box(2, 0.6, 2), body = moved(box(20, 60, 20), 0.59);
+    const result = measureStanding(join(foot, body));
+    expect(result).toMatchObject({ status: "measured", verdict: "steady" });
+    if (result.status === "measured") expect(Math.abs(result.tipsAtDegrees - 18)).toBeLessThanOrEqual(1.5);
+  });
 });

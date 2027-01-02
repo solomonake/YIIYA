@@ -53,7 +53,9 @@ Dino was added later the same day: 78,000 triangles, 1.50 MB, 0 validator errors
 | Nova | 3.7 degrees | 46 mm base, 22.2 degrees |
 
 `stand.py` is exact for a rigid solid and matches a cube (45.0) and a 1:4 block (14.0). `drop.py` agrees in Blender's
-physics. Nothing has been physically printed, and strength has not been tested.
+physics. The product's own check (`lib/scene/stability.ts`) reads the web files at 14.5, 27, 3.5 and 2.5 degrees, within
+0.75 of this script on the same files. The web files have slightly rounder soles than the print files, so they tip sooner.
+A dip that comes to rest within 10 degrees of upright counts as rocking, not falling. Nothing has been physically printed, and strength has not been tested.
 
 ## Known faults
 

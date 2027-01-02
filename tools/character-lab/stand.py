@@ -6,7 +6,14 @@ def critical(hull,com,step=.25,dirs=72):
     a=np.radians(np.arange(0,60+step,step)); P=hull-com; best=[]
     for f in np.linspace(0,2*np.pi,dirs,endpoint=False):
         n=np.stack([np.sin(a)*np.cos(f),np.sin(a)*np.sin(f),np.cos(a)],1); H=(-(P@n.T)).max(0); d=np.diff(H)
-        k=np.argmax(d<-1e-9) if (d<-1e-9).any() else len(d); best.append(np.degrees(a[k]))
+        # A dip that ends nearly upright is a rock on rounded feet, not a fall. Fallen = still dropping past 10 degrees.
+        k=len(d); top=None
+        for q,x in enumerate(d):
+            if x<-1e-9:
+                top=q if top is None else top
+                if np.degrees(a[q+1])>10: k=top; break
+            else: top=None
+        best.append(np.degrees(a[k]))
     i=int(np.argmin(best)); return float(best[i]),round(360*i/dirs)
 def base_for(m,target,thick=3.,gap=.0):
     """Disc under the feet, centred under the balance point, sunk 0.6 mm into the soles so it prints as one piece."""
