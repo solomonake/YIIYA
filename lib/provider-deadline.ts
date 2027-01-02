@@ -1,6 +1,18 @@
 import type { Client } from "@gradio/client";
 
 export class ProviderDeadlineError extends Error {}
+export class SpaceUnreachableError extends Error {
+  constructor() { super("The Space did not answer"); }
+}
+
+/** A Space that never answers must not use up the whole attempt. Nothing has been
+ * submitted at this point, so this is an ordinary failure and the next provider may start. */
+export async function connectWithin<T>(connect: () => Promise<T>, ms = 12_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new SpaceUnreachableError()), ms); });
+  try { return await Promise.race([connect(), late]); }
+  finally { clearTimeout(timer); }
+}
 
 /** Bounds waiting; abort requests cancellation, but cannot prove remote compute stopped. */
 export async function withProviderDeadline<T>(run: (signal: AbortSignal) => Promise<T>, ms: number, label: string): Promise<T> {
