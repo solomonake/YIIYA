@@ -41,7 +41,7 @@ def dist(a,b):
     """How unlike two eyes are: different pupil or pattern counts most, then colour, then shape. Under 1.0 is refused."""
     c=sum(np.linalg.norm(np.array(a[k])-b[k]) for k in('mid','inner','white'))/1.2; f=sum(abs(a[k]-b[k])/w for k,w in(('size',.28),('p',.19),('up',.6),('lo',.5),('tilt',.6),('corner',.5)))/3
     return round(float(.75*(a['pupil']!=b['pupil'])+.75*(a['iris']!=b['iris'])+c*.55+f*.45),3)
-def make(t,nr=150,na=420):
+def make(t,nr=150,na=420,nw=70):
     th=t['size']; A=np.sin(th); Z=np.cos(th); ph=np.linspace(0,2*np.pi,na,endpoint=False); out={}
     r=np.linspace(0,1,nr)[:,None]; a=ph[None]; x,y=r*np.cos(a),r*np.sin(a); R=np.broadcast_to(r,x.shape); AA=np.broadcast_to(a,x.shape)
     v=pat(t['iris'],R,AA,t['seed']%97,t['n']); P=PUP[t['pupil']](x,y,R,AA,t['p']); pm=1-sm(P,-.05,.05)
@@ -49,7 +49,7 @@ def make(t,nr=150,na=420):
     rim=sm(R,.80,.97)[...,None]; c=c*(1-rim)+H_(t['outer'])*.55*rim; halo=((1-sm(np.abs(P-.16),.0,.22))*.45)[...,None]; c=c*(1-halo)+np.clip(H_(t['inner'])*1.15,0,1)*halo
     lower=(.72+.40*sm(-y,-.6,.7))[...,None]; c=c*lower; c=c*(1-pm[...,None])+np.array([.012,.010,.018])*pm[...,None]
     z=Z-.035-t['depth']*(1-R**2)*.55+.030*(v-.5)*(1-pm)*sm(1-R,0,.12)-.10*pm; out['iris']=(np.stack([x*A,y*A,z],-1).reshape(-1,3),grid(nr,na),np.clip(c,0,1).reshape(-1,3))
-    k=np.linspace(0,1,70)[:,None]; an=th+(np.pi-th)*k; n=noise(AA[:70]*9,an*6,t['seed']%31); w=np.array(t['white']); q=np.stack([np.sin(an)*np.cos(a),np.sin(an)*np.sin(a),np.broadcast_to(np.cos(an),(70,na))],-1); tint=sm(an,th,th+.16); cw=w*(1-(1-tint)*.35)[...,None]; cw=cw*np.array([1.,.97,.95])**(sm(an,.9,1.6))[...,None]; out['white']=(q.reshape(-1,3),grid(70,na),np.clip(np.broadcast_to(cw,q.shape),0,1).reshape(-1,3))
+    k=np.linspace(0,1,nw)[:,None]; an=th+(np.pi-th)*k; n=noise(AA[:1]*9,an*6,t['seed']%31); w=np.array(t['white']); q=np.stack([np.sin(an)*np.cos(a),np.sin(an)*np.sin(a),np.broadcast_to(np.cos(an),(nw,na))],-1); tint=sm(an,th,th+.16); cw=w*(1-(1-tint)*.35)[...,None]; cw=cw*np.array([1.,.97,.95])**(sm(an,.9,1.6))[...,None]; out['white']=(q.reshape(-1,3),grid(nw,na),np.clip(np.broadcast_to(cw,q.shape),0,1).reshape(-1,3))
     d=np.linspace(0,1,40)[:,None]; zc=Z+(1-Z)*1.28*np.sqrt(np.maximum(1-(d*.985)**2.15,0)); out['dome']=(np.stack([d*A*1.01*np.cos(a),d*A*1.01*np.sin(a),np.broadcast_to(zc,(40,na))+.004],-1).reshape(-1,3),grid(40,na),np.ones((40*na,3)))
     U=np.linspace(-1,1,90)[:,None]*1.50; cs=np.cos(U)**t['corner']; S=H_(t['skin'])
     for nm,sg,am in(('up',1,t['up']),('lo',-1,t['lo'])):

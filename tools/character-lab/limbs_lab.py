@@ -60,7 +60,7 @@ def hand_(k,seed=0):
         if t.get('web'):
             for q in np.linspace(.0,.80,16): 
                 P=lambda J:J[0]+(J[1]-J[0])*min(q/.46,1) if q<.46 else J[1]+(J[2]-J[1])*min((q-.46)/.30,1) if q<.76 else J[2]+(J[3]-J[2])*(q-.76)/.24
-                A_,B_=P(a),P(b); mid=(A_+B_)/2+V(0,-.05*q,-.02); s.add(both(np.minimum(s.cone(A_,mid,.017,.011),s.cone(mid,B_,.011,.017)),0*s.X-9),'#a8dc6a',.02)
+                A_,B_=P(a),P(b); mid=(A_+B_)/2+V(0,-.05*q,-.02); s.add(both(np.minimum(s.cone(A_,mid,.017,.011),s.cone(mid,B_,.011,.017)),0*s.X-9),t.get('webc','#a8dc6a'),.02)
         elif not seg: s.add(s.cone(a[0]+(a[1]-a[0])*.16,b[0]+(b[1]-b[0])*.16,.040,.040),c,.045)
     if not seg and not t.get('paw') and not t.get('bark'):
         def zs(x,y): i=int(round((x-s.lo[0])/st)); j=int(round((y-s.lo[1])/st)); return float(s.lo[2]+st*np.where(s.d[i,j]<0)[0].max())
@@ -71,14 +71,14 @@ def hand_(k,seed=0):
     if t.get('spots'): s.tint(.9*np.clip((bumps(s,13,3)-.34)/.05,0,1)*np.clip(-s.Z/.04,0,1),t['spots'])
     if t.get('scale'):
         q=np.abs(np.sin(s.X*46+np.floor(s.Y*30)%2*1.57))*np.abs(np.sin(s.Y*94)); z=np.clip(-s.Z/.05,0,1); s.d=s.d-.0065*q*z; s.tint(.45*(1-q)*z,'#154a38')
-    if t.get('bark'): b=np.sin((s.X+.25*s.Z)*70+4*np.sin(s.Y*9)+2*np.sin(s.Y*23)); s.d=s.d+.0060*b+.012*bumps(s,16,5); s.tint(.55*np.clip(-b,0,1),'#5d3a1e')
+    if t.get('bark'): b=np.sin((s.X+.25*s.Z)*70+4*np.sin(s.Y*9)+2*np.sin(s.Y*23)); q=t.get('groove',1.); s.d=s.d+(.0060*b+.012*bumps(s,16,5))*q; s.tint(.55*q*np.clip(-b,0,1),'#5d3a1e')
     if seg:
         for y in(.06,.13): s.cut(both(np.abs(s.Y-y)-.006,-s.d-.02),.004,'#3b4350')
         s.add(disc(s,(0,.27,-.10),(0,0,1),.085,.022),'#aeb7c4',.004); n.add(disc(n,(0,.27,-.112),(0,0,1),.055,.022),t['nail'],.004)
         for J in K: n.add(n.ell(J[-1],(t['r']*.80,)*3),t['nail'],.004)
     if t.get('bark'):
         for J in K[1:]: p=J[2]; n.add(oell(n,p+V(.03,.05,-.06),(n_(V(.5,.8,-.3)),n_(V(-.8,.5,0)),n_(V(.15,.24,.95))),(.085,.040,.010)),t['nail'],.003)
-    s.d=np.maximum(s.d,-.37-s.Y); return s,n,'metal' if seg else 'skin'                     # cap the wrist
+    s.d=np.maximum(s.d,-t.get('wrist',.37)-s.Y); return s,n,'metal' if seg else 'skin'                     # cap the wrist
 LEG=dict(
  toon=dict(c='#e2a07c',nail='#f6d2c4',hip=(.0,1.52,0),knee=(0,.84,.05),ank=(0,.20,-.05),ball=(0,.085,.25),r=(.235,.145,.088),toe=5,tl=.15,tr=.048,tip='nail',w=.30,calf=.105,heel=.095),
  trex=dict(c='#5f9e4a',nail='#f4e7c8',hip=(0,1.52,-.02),knee=(0,.92,.24),ank=(0,.42,-.18),ball=(0,.10,.14),r=(.330,.180,.105),toe=3,tl=.33,tr=.080,tip='claw',w=.30,calf=.15,heel=.0,spots='#3f7030',belly='#d9e5a5',spur=1),

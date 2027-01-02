@@ -1,4 +1,5 @@
 """Tobi round 3. Skin, coat and boots are sculpted at the same time in three processes."""
+import os
 import sys,json,numpy as np,trimesh,multiprocessing as mp
 from sculpt import *
 out=sys.argv[1]; st=float(sys.argv[2]) if len(sys.argv)>2 else .009
@@ -29,7 +30,7 @@ def skin():
                 t=n_(g[min(i+1,15)]-g[i-1]); nrm=n_(np.cross(t,(0,0,1))); L2=.105*(1-.35*abs(i-9)/7)
                 for u in(-1,1):
                     a=g[i]; b=a+nrm*u*L2*.6+t*L2*.35; c=a+nrm*u*L2+t*L2*.95+np.array([0,0,-.02]); s.add(s.tube([a,b,c],[.030,.025,.015]),'#f9a58d',.022)
-    for x in(-1,1):                                             # wrist, palm, three fingers and a thumb in the hand's own frame
+    for x in(() if os.environ.get("FIT") else (-1,1)):                                             # wrist, palm, three fingers and a thumb in the hand's own frame
         P,d,nm=ARM[x]; w=np.array(P[2]); side=n_(np.cross(d,nm)); nm=n_(np.cross(side,d)); h=w+d*.175
         s.add(s.cone(w-d*.02,h,.062,.070),SK,.01); s.add(s.cone(h-side*.032,h+side*.032,.078,.078),SK,.04)
         inner=np.sign(np.dot(side,(-x,0,0))) or 1

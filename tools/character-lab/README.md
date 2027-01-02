@@ -3,33 +3,34 @@
 Original characters sculpted in code, with a skeleton, three movements and measured checks.
 No image generator, paid call or downloaded model is used.
 
-`bash build.sh sprout` (or `tobi`, `nova`) sculpts, checks, rigs, exports, validates and measures one character.
+`bash build.sh sprout` (or `tobi`, `nova`, `dino`) sculpts, checks, rigs, exports, validates and measures one character.
 
 ## Steps
 
 1. `tobi.py`, `sprout.py`, `nova.py`: blended solids turned into closed meshes with vertex colours.
 2. `checks.py`, `gate.py`, `gate_any.py`: shape checks in the neutral pose.
 3. `web.py`: fewer triangles, with normals and colours read back from the full sculpt.
-4. `rig.py`: skeleton, skin weights, and the Idle, Walk and Wave clips.
-5. `glb.mjs`, `val.cjs`: glTF export and the Khronos validator.
-6. `move.py`, `strip.py`: opens the finished file in Blender, measures the walk, renders frames.
+4. `fit.py`: builds a hand for each character, seats it at the wrist, and draws an eye no other character has.
+   `issued_eyes.json` is the record of every eye used so far. Nova's face is drawn as a picture so its edges stay sharp.
+5. `rig.py`: skeleton, skin weights, and the Idle, Walk and Wave clips.
+6. `glb.mjs`, `val.cjs`: glTF export and the Khronos validator.
+7. `move.py`, `strip.py`: opens the finished file in Blender, measures the walk, renders frames.
 
 ## Measured on 2027-01-02
 
-| | Tobi | Sprout | Nova |
-|---|---|---|---|
-| Khronos validator errors / warnings | 0 / 0 | 0 / 0 | 0 / 0 |
-| Triangles | 87,399 | 81,999 | 86,000 |
-| File size | 1.65 MB | 1.54 MB | 1.61 MB |
-| Worst foot slide, share of walking speed | 2.8% | 2.1% | 0.0% |
-| Deepest point under the floor, units (height is about 2) | 0.003 | 0.004 | 0.000 |
-| Worst share of edges stretched over 2.5x, any part | 0.404% (coat) | 0% | 0.033% (suit) |
+| | Tobi | Sprout | Nova | Dino |
+|---|---|---|---|---|
+| Khronos validator errors / warnings | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Triangles | 95,320 | 98,752 | 91,000 | 66,920 |
+| File size | 1.86 MB | 1.90 MB | 1.74 MB | 1.39 MB |
+| Worst foot slide, share of walking speed | 2.8% | 2.1% | 0.0% | 3.4% |
+| Worst share of edges stretched over 2.5x, any part | 0.404% (coat) | 0% | 0.031% (suit) | 0.03% (skin) |
+| Distance to the nearest other eye (1.35 needed) | 1.45 | 1.38 | no eyeballs | 1.59 |
 
-Homepage while walking: 60 frames per second for all three at desktop and phone window sizes,
+The limits for hands and eyes were set first: sealed hands, eyes at least 1.35 apart, under 100,000 triangles and 2 MB.
+
+Homepage while walking: 60 frames per second for all four at desktop and phone window sizes,
 in Chrome on an Apple M6 Mac. Not measured on a real phone.
-
-Dino was added later the same day: 78,000 triangles, 1.50 MB, 0 validator errors, worst foot slide 3.4%.
-`build.sh` does not build Dino yet; run `dino.py`, `web.py`, `rig.py` and `move.py` by hand.
 
 ## Styles, eyes, hands and legs
 
@@ -39,7 +40,7 @@ Dino was added later the same day: 78,000 triangles, 1.50 MB, 0 validator errors
   The finishes are Blender materials. They are not in the web files until someone bakes them.
 - `eyes_lab.py`: eyes grown from traits. `new()` refuses an eye too close to any already in the registry. By our own
   distance score, 52% of 300 unchecked eyes had a near twin and 0% of checked ones did.
-- `limbs_lab.py`: 10 hands and 12 legs, all closed surfaces. Separate parts, not yet on a character.
+- `limbs_lab.py`: 10 hands and 12 legs, all closed surfaces. `fit.py` uses it for character hands. The legs are not on a character yet.
 - `finger_probe.py`: counts fingers to catch fused hands. 9 of 10 clean hands right, 6 of 9 badly fused hands caught,
   0 of 9 lightly fused. Below the 70% line, so it is not used.
 
@@ -61,6 +62,7 @@ A dip that comes to rest within 10 degrees of upright counts as rocking, not fal
 
 - Sprout's leaf tips are under 1 mm thick at 100 mm tall, so they may not print.
 
+- Painted edges on the body, such as Nova's belt and shoulders, look slightly ragged up close.
 - Tobi's coat overstretches slightly under the raised arm.
 - The shape checks flag Sprout, because bark, moss and leaves look like damage to a fixed rule.
 - Legs have no knees, so the walk is a waddle.

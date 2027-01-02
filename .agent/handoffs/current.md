@@ -16,7 +16,8 @@ TRELLIS.2's new address is unproven: the run hit its quota before generating. Ev
 
 Homepage: Tobi, Sprout, Nova and Dino walk, wave and idle. Luffy was removed because the character belongs to someone else.
 Styles, eyes, hands, legs and print results: `tools/character-lab/README.md`. Research: `docs/research`.
-Not done: styles on web files, new parts on characters, a trained model, a real phone, a physical print, human ratings.
+New hands and unique eyes are on the homepage characters (`tools/character-lab/fit.py`).
+Not done: styles on web files, new legs on characters, a trained model, a real phone, a physical print, human ratings.
 Human boundaries: merge, deploy, spending, downloads, Hugging Face upload.
 Next exact action: run 30 fixed prompts with a signed-in Hugging Face token and report the success rate and times.
 

@@ -19,6 +19,7 @@ def save(out,parts):
     json.dump({n:r for n,(m,r) in parts.items()},open(out+'.json','w'))
 def hand(s,w,d,nm,col,tip,k=1.):
     """Wrist, palm, three fingers and a thumb. Thumb points to the middle of the body."""
+    if os.environ.get("FIT"): return                                                       # fit.py adds detailed hands instead
     side=n_(np.cross(d,nm)); nm=n_(np.cross(side,d)); w=np.array(w); h=w+d*.17*k; i=np.sign(np.dot(side,(-w[0],0,0))) or 1
     s.add(s.cone(w-d*.03,h,.062*k,.07*k),col,.012); s.add(s.cone(h-side*.03*k,h+side*.03*k,.078*k,.078*k),col,.04)
     for a,b in((-.085,.145),(0,.178),(.085,.145)): q=h+(side*a+d*b+nm*.012)*k; s.add(s.cone(h+(side*a*.6+d*.03)*k,q,.040*k,.033*k),col,.022); s.add(s.cone(q,q+d*.002,.044*k,.044*k),tip,.02)

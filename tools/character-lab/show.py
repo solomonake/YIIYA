@@ -1,0 +1,10 @@
+"""Views of a finished web file in its rest pose: whole body, face, hand. show.py <glb> <out> <views as x,y,z,width,turn;...>"""
+import bpy,sys,math; from mathutils import Vector
+f,out,V=sys.argv[sys.argv.index('--')+1:][:3]; bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; bpy.ops.import_scene.gltf(filepath=f); A=[o for o in sc.objects if o.type=='ARMATURE'][0]; I=[x for x in bpy.data.actions if x.name.startswith('Idle')][0]; D=A.animation_data_create(); [setattr(t,'mute',True) for t in D.nla_tracks]; D.action=I; D.action_slot=I.slots[0]; sc.frame_set(1); [setattr(o,'hide_render',True) for o in sc.objects if o.type=='MESH' and o.name.startswith('Icosphere')]
+import addon_utils; addon_utils.enable('cycles'); pr=bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type='METAL'; pr.get_devices(); [setattr(d,'use',d.type=='METAL') for d in pr.devices]
+sc.render.engine='CYCLES'; sc.cycles.device='GPU'; sc.cycles.samples=32; sc.cycles.use_denoising=True; sc.view_settings.view_transform='Khronos PBR Neutral'; sc.render.use_persistent_data=True; sc.render.resolution_x=sc.render.resolution_y=640
+def area(loc,e,s): l=bpy.data.lights.new('a','AREA'); l.energy=e; l.size=s; o=bpy.data.objects.new('a',l); o.location=loc; o.rotation_euler=(Vector((0,0,1))-Vector(loc)).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(o)
+area((-3,-4,4.5),300,2.5); area((4,-2.5,2),90,3); area((1.5,4,3.5),300,2); w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.95,.80,.55,1); w.node_tree.nodes['Background'].inputs[1].default_value=.8
+c=bpy.data.cameras.new('c'); c.type='PERSP'; c.lens=70; o=bpy.data.objects.new('c',c); sc.collection.objects.link(o); sc.camera=o
+for i,v in enumerate(V.split(';')):
+    x,y,z,wd,t,up=map(float,v.split(',')); T=Vector((x,-z,y)); d=wd*70/36; a=math.radians(t); b=math.radians(up); o.location=T+Vector((math.sin(a)*math.cos(b),-math.cos(a)*math.cos(b),math.sin(b)))*d; o.rotation_euler=(T-o.location).to_track_quat('-Z','Y').to_euler(); sc.render.filepath=f'{out}_{i}.png'; bpy.ops.render.render(write_still=True)

@@ -18,6 +18,9 @@ def joints(c):
 def weights(c,J,name,v,lab):
     N=[j[0] for j in J]; P={j[0]:np.array(j[2],float) for j in J}; d={}
     seg=lambda a,b,r:(lambda t:np.linalg.norm(v-(a+t[:,None]*(b-a)),axis=1)-r)(np.clip((v-a)@(b-a)/((b-a)@(b-a)),0,1))
+    if name in('eyes','iris','shine'): w=np.zeros((len(v),len(N))); w[:,N.index('head')]=1; return w
+    if name in('hands','tips','cuffs'):                                                       # fitted parts follow the nearest hand and never bend
+        w=np.zeros((len(v),len(N))); w[v[:,0]<0,N.index('handL')]=1; w[v[:,0]>=0,N.index('handR')]=1; return w
     if name in c['rigid']: w=np.zeros((len(v),len(N))); w[:,N.index(c['rigid'][name])]=1; return w
     if c.get('quad'):
         A=lambda *p:np.array(p,float); d['hips']=seg(A(0,.72,-.52),A(0,.72,-.28),.38); d['spine']=seg(A(0,.74,-.06),A(0,.77,.18),.38); d['neck']=seg(A(0,.92,.36),A(0,1.04,.52),.25); d['head']=seg(A(0,1.20,.72),A(0,1.10,.92),.30)
